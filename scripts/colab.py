@@ -1,0 +1,441 @@
+"""Run tests, kernel benchmarks, and experiments on Google Colab GPUs via google-colab-cli.
+
+Prerequisite (one-time setup):
+    uv tool install google-colab-cli
+
+Examples:
+    # Run pytest + CUDA kernel benchmark on a Colab T4 (auto-stops VM when done)
+    uv run python scripts/colab.py suite --gpu T4
+
+    # Probe single-run speed and multi-worker scaling on a Colab L4
+    uv run python scripts/colab.py probe --gpu L4 --arms relu,square,gsquare --workers-list 1,4,8
+
+    # Run Experiment 1 on a Colab L4 and download results locally
+    uv run python scripts/colab.py exp1 --gpu L4 --name modadd --arms relu,square,gsquare --workers 8
+
+    # Run Experiment 1b fraction sweep across tasks
+    uv run python scripts/colab.py fraction --gpu L4 --arms square,relu,gsquare,scrambled --tasks modadd,s5 --workers 8
+
+    # Keep a warm session across iterations (pass --session + --keep, then stop manually with `colab stop -s dev`)
+    uv run python scripts/colab.py probe --gpu L4 --session dev --keep
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REMOTE_ROOT = "/content/geometric-dnn"
+BUNDLE_INCLUDES = ("pyproject.toml", "src/gdnn", "tests", "bench", "scripts")
+VALID_GPUS = ("T4", "L4", "G4", "A100", "H100")
+
+
+def parse_gpus(spec: str) -> list[str]:
+    gpus = [g.strip().upper() for g in spec.split(",") if g.strip()]
+    bad = [g for g in gpus if g not in VALID_GPUS]
+    if not gpus or bad:
+        raise SystemExit(f"invalid --gpu value(s) {bad or spec!r}; choose from {', '.join(VALID_GPUS)}")
+    return gpus
+
+
+def require_colab_cli() -> str:
+    exe = shutil.which("colab")
+    if exe is None:
+        raise SystemExit(
+            "google-colab-cli (`colab`) is not installed or not on PATH.\n"
+            "Install it with:\n"
+            "    uv tool install google-colab-cli\n"
+            "Then re-run this command (the first `colab new` opens Google OAuth in your browser)."
+        )
+    return exe
+
+
+def make_code_bundle(dest: Path, root: Path = ROOT) -> Path:
+    """Create a small .tar.gz containing only source code, tests, and benchmarks."""
+    def _filter(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        parts = Path(info.name).parts
+        if "__pycache__" in parts or info.name.endswith(".pyc") or info.name.endswith(".DS_Store"):
+            return None
+        return info
+
+    with tarfile.open(dest, "w:gz") as tar:
+        for rel in BUNDLE_INCLUDES:
+            src = root / rel
+            if src.exists():
+                tar.add(src, arcname=rel, filter=_filter)
+    return dest
+
+
+def make_results_bundle(dest: Path, results_root: Path, subpaths: list[Path]) -> Path | None:
+    """Bundle existing local JSONL files so remote runs resume without repeating completed configs."""
+    files: list[Path] = []
+    for sub in subpaths:
+        if sub.is_dir():
+            files.extend(p for p in sub.rglob("*.jsonl") if p.is_file())
+        elif sub.is_file():
+            files.append(sub)
+    if not files:
+        return None
+    with tarfile.open(dest, "w:gz") as tar:
+        for f in sorted(set(files)):
+            tar.add(f, arcname=str(f.relative_to(results_root)))
+    return dest
+
+
+def _run_cmd(
+    cmd: list[str],
+    stdin_text: str | None = None,
+    dry_run: bool = False,
+    extra_env: dict[str, str] | None = None,
+) -> None:
+    printable = " ".join(shlex.quote(c) for c in cmd)
+    print(f"$ {printable}", flush=True)
+    if dry_run:
+        if stdin_text:
+            print(f"--- remote python ---\n{stdin_text.strip()}\n---", flush=True)
+        return
+    env = {**os.environ, **extra_env} if extra_env else None
+    done = subprocess.run(cmd, input=stdin_text, text=True, env=env)
+    if done.returncode != 0:
+        raise SystemExit(f"command exited with status {done.returncode}: {printable}")
+
+
+def remote_bootstrap_script(has_existing_results: bool) -> str:
+    """Python snippet executed on Colab to unpack the uploaded code (and optional resume logs)."""
+    return f"""
+import os, pathlib, shutil, tarfile, torch
+
+root = pathlib.Path({REMOTE_ROOT!r})
+root.mkdir(parents=True, exist_ok=True)
+for sub in ("src", "tests", "bench", "scripts"):
+    target = root / sub
+    if target.exists():
+        shutil.rmtree(target)
+with tarfile.open("/content/gdnn_code.tar.gz", "r:gz") as tar:
+    tar.extractall(root, filter="data")
+
+if {has_existing_results!r} and pathlib.Path("/content/gdnn_resume.tar.gz").exists():
+    res_dir = root / "results"
+    res_dir.mkdir(parents=True, exist_ok=True)
+    with tarfile.open("/content/gdnn_resume.tar.gz", "r:gz") as tar:
+        tar.extractall(res_dir, filter="data")
+
+gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+print(f"Colab ready: torch={{torch.__version__}} cuda={{torch.version.cuda}} device={{gpu}}", flush=True)
+"""
+
+
+def remote_exec_commands_script(commands: list[list[str]]) -> str:
+    """Python snippet executed on Colab to run commands and stream output live over Jupyter IOPub."""
+    return f"""
+import os, subprocess, sys
+
+env = {{**os.environ, "PYTHONPATH": "{REMOTE_ROOT}/src", "PYTHONUNBUFFERED": "1"}}
+commands = {json.dumps(commands)}
+for cmd in commands:
+    print(f"=== running: {{' '.join(cmd)}} ===", flush=True)
+    proc = subprocess.Popen(
+        cmd,
+        cwd={REMOTE_ROOT!r},
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+    code = proc.wait()
+    if code != 0:
+        raise RuntimeError(f"command exited with status {{code}}: {{' '.join(cmd)}}")
+"""
+
+
+def remote_pack_results_script(include_models: bool) -> str:
+    """Python snippet executed on Colab to pack remote results into a single tarball for download."""
+    return f"""
+import pathlib, tarfile
+
+res_dir = pathlib.Path({REMOTE_ROOT!r}) / "results"
+archive = pathlib.Path("/content/gdnn_results.tar.gz")
+if archive.exists():
+    archive.unlink()
+count = 0
+with tarfile.open(archive, "w:gz") as tar:
+    if res_dir.exists():
+        for p in sorted(res_dir.rglob("*")):
+            if not p.is_file() or p.suffix == ".tmp":
+                continue
+            if not {include_models!r} and p.suffix == ".pt":
+                continue
+            tar.add(p, arcname=str(p.relative_to(res_dir)))
+            count += 1
+size_kb = archive.stat().st_size / 1024 if archive.exists() else 0
+print(f"Packed {{count}} result files ({{size_kb:.1f}} KB) -> {{archive}}", flush=True)
+"""
+
+
+def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], list[Path]]:
+    """Return (commands to run inside Colab, local result subpaths to upload for resume)."""
+    results_root = ROOT / "results"
+    if args.command == "suite":
+        cmds = [
+            ["python3", "-m", "pytest", "-q", "tests"],
+            ["python3", "bench/kernels.py", "--device", "cuda", "--budget-gb", str(args.budget_gb)],
+        ]
+        return cmds, []
+
+    if args.command == "probe":
+        cmd = [
+            "python3",
+            "-m",
+            "gdnn.experiments.runner",
+            "probe",
+            "--arms",
+            args.arms,
+            "--generators",
+            str(args.generators),
+            "--steps",
+            str(args.steps),
+            "--device",
+            "cuda",
+        ]
+        if args.workers_list:
+            cmd += ["--workers-list", args.workers_list]
+        if args.compile:
+            cmd += ["--compile"]
+        return [cmd], []
+
+    if args.command == "exp1":
+        cmd = [
+            "python3",
+            "-m",
+            "gdnn.experiments.runner",
+            "exp1",
+            "--name",
+            args.name,
+            "--results-dir",
+            f"{REMOTE_ROOT}/results",
+            "--arms",
+            args.arms,
+            "--generators",
+            str(args.generators),
+            "--steps",
+            str(args.steps),
+            "--lrs",
+            args.lrs,
+            "--wds",
+            args.wds,
+            "--task",
+            args.task,
+            "--train-fraction",
+            str(args.train_fraction),
+            "--device",
+            "cuda",
+        ]
+        if args.workers is not None:
+            cmd += ["--workers", str(args.workers)]
+        if args.compile:
+            cmd += ["--compile"]
+        if args.sync_dir:
+            cmd += ["--sync-dir", args.sync_dir]
+        return [cmd], [results_root / args.name]
+
+    if args.command == "fraction":
+        cmd = [
+            "python3",
+            "-m",
+            "gdnn.experiments.runner",
+            "fraction",
+            "--results-dir",
+            f"{REMOTE_ROOT}/results/fraction",
+            "--arms",
+            args.arms,
+            "--tasks",
+            args.tasks,
+            "--generators",
+            str(args.generators),
+            "--steps",
+            str(args.steps),
+            "--budget-hours",
+            str(args.budget_hours),
+            "--device",
+            "cuda",
+        ]
+        if args.workers is not None:
+            cmd += ["--workers", str(args.workers)]
+        if args.compile:
+            cmd += ["--compile"]
+        if args.sync_dir:
+            cmd += ["--sync-dir", args.sync_dir]
+        return [cmd], [results_root / "fraction" / t for t in args.tasks.split(",")]
+
+    raise ValueError(f"unknown command {args.command!r}")
+
+
+def run_on_colab(args: argparse.Namespace) -> None:
+    if not args.dry_run:
+        require_colab_cli()
+
+    commands, resume_paths = build_remote_commands(args)
+    session = args.session or f"gdnn-{int(time.time())}"
+    created_session = not args.reuse_session
+
+    with tempfile.TemporaryDirectory(prefix="gdnn-colab-") as tmp:
+        tmp_dir = Path(tmp)
+        code_bundle = make_code_bundle(tmp_dir / "gdnn_code.tar.gz")
+        print(f"Code bundle: {code_bundle.stat().st_size / 1024:.1f} KB", flush=True)
+
+        resume_bundle = (
+            make_results_bundle(tmp_dir / "gdnn_resume.tar.gz", ROOT / "results", resume_paths)
+            if resume_paths and not args.no_resume
+            else None
+        )
+        if resume_bundle:
+            print(f"Resume logs bundle: {resume_bundle.stat().st_size / 1024:.1f} KB", flush=True)
+
+        if created_session:
+            gpus = parse_gpus(args.gpu)
+            last_err: SystemExit | None = None
+            for gpu in gpus:
+                new_cmd = ["colab", "new", "--gpu", gpu, "-s", session]
+                if args.high_mem:
+                    new_cmd.append("--high-mem")
+                # Fail fast on non-final fallback candidates instead of waiting minutes on 503 retries.
+                extra_env = {"COLAB_CLI_RETRIES": "0"} if gpu != gpus[-1] else None
+                try:
+                    _run_cmd(new_cmd, dry_run=args.dry_run, extra_env=extra_env)
+                    last_err = None
+                    break
+                except SystemExit as exc:
+                    last_err = exc
+                    if gpu != gpus[-1]:
+                        print(f"GPU {gpu} unavailable, falling back to next candidate...", flush=True)
+            if last_err is not None:
+                raise last_err
+
+        try:
+            _run_cmd(["colab", "upload", "-s", session, str(code_bundle), "/content/gdnn_code.tar.gz"], dry_run=args.dry_run)
+            if resume_bundle is not None:
+                _run_cmd(
+                    ["colab", "upload", "-s", session, str(resume_bundle), "/content/gdnn_resume.tar.gz"],
+                    dry_run=args.dry_run,
+                )
+            _run_cmd(
+                ["colab", "exec", "-s", session, "--timeout", "120"],
+                stdin_text=remote_bootstrap_script(resume_bundle is not None),
+                dry_run=args.dry_run,
+            )
+            _run_cmd(
+                ["colab", "exec", "-s", session, "--timeout", str(args.exec_timeout)],
+                stdin_text=remote_exec_commands_script(commands),
+                dry_run=args.dry_run,
+            )
+        finally:
+            if resume_paths:
+                try:
+                    _run_cmd(
+                        ["colab", "exec", "-s", session, "--timeout", "120"],
+                        stdin_text=remote_pack_results_script(include_models=args.download_models),
+                        dry_run=args.dry_run,
+                    )
+                    downloaded = tmp_dir / "gdnn_results.tar.gz"
+                    _run_cmd(
+                        ["colab", "download", "-s", session, "/content/gdnn_results.tar.gz", str(downloaded)],
+                        dry_run=args.dry_run,
+                    )
+                    if not args.dry_run and downloaded.exists():
+                        out_dir = ROOT / "results"
+                        out_dir.mkdir(parents=True, exist_ok=True)
+                        with tarfile.open(downloaded, "r:gz") as tar:
+                            tar.extractall(out_dir, filter="data")
+                        print(f"Synced remote results -> {out_dir}", flush=True)
+                except SystemExit as exc:
+                    print(f"Warning: could not download results ({exc})", flush=True)
+
+            if not args.keep:
+                _run_cmd(["colab", "stop", "-s", session], dry_run=args.dry_run)
+            else:
+                print(f"Keeping Colab session {session!r} alive. Stop it later with: colab stop -s {session}", flush=True)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--gpu",
+        default="L4,T4",
+        help="Colab GPU type or comma-separated fallback list from T4,L4,G4,A100,H100 (default: L4,T4)",
+    )
+    common.add_argument("--high-mem", action="store_true", help="request high-RAM Colab shape")
+    common.add_argument("--session", help="Colab session name (default: ephemeral timestamped name)")
+    common.add_argument("--reuse-session", action="store_true", help="attach to an already running --session")
+    common.add_argument("--keep", action="store_true", help="keep the Colab session running after completion")
+    common.add_argument("--no-resume", action="store_true", help="do not upload existing local JSONL logs")
+    common.add_argument("--download-models", action="store_true", help="also download .pt checkpoints back locally")
+    common.add_argument(
+        "--exec-timeout",
+        type=float,
+        default=0,
+        help="seconds of silent output before `colab exec` times out (default: 0 = no limit)",
+    )
+    common.add_argument("--dry-run", action="store_true", help="print commands and build bundle without calling colab")
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_suite = sub.add_parser("suite", parents=[common], help="run pytest and CUDA kernel benchmark on Colab")
+    p_suite.add_argument("--budget-gb", type=float, default=2.0)
+
+    p_probe = sub.add_parser("probe", parents=[common], help="benchmark ms/step and multi-worker scaling on Colab")
+    p_probe.add_argument("--arms", default="relu,square,gsquare,scrambled")
+    p_probe.add_argument("--generators", type=int, default=8)
+    p_probe.add_argument("--steps", type=int, default=1000)
+    p_probe.add_argument("--workers-list", default="1,2,4")
+    p_probe.add_argument("--compile", action="store_true")
+
+    p_exp1 = sub.add_parser("exp1", parents=[common], help="run Experiment 1's 3 stages on Colab")
+    p_exp1.add_argument("--name", required=True)
+    p_exp1.add_argument("--arms", required=True)
+    p_exp1.add_argument("--generators", type=int, default=8)
+    p_exp1.add_argument("--steps", type=int, default=10000)
+    p_exp1.add_argument("--lrs", default="3e-3,1e-2,3e-2,1e-1,3e-1")
+    p_exp1.add_argument("--wds", default="0.1,0.3,1,3,10")
+    p_exp1.add_argument("--task", default="modadd")
+    p_exp1.add_argument("--train-fraction", type=float, default=0.3)
+    p_exp1.add_argument("--workers", type=int, default=None, help="default: auto from VM CPU count (up to 4)")
+    p_exp1.add_argument("--compile", action="store_true")
+    p_exp1.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
+
+    p_frac = sub.add_parser("fraction", parents=[common], help="run Experiment 1b fraction sweep on Colab")
+    p_frac.add_argument("--arms", required=True)
+    p_frac.add_argument("--tasks", default="modadd,s5")
+    p_frac.add_argument("--generators", type=int, default=8)
+    p_frac.add_argument("--steps", type=int, default=10000)
+    p_frac.add_argument("--budget-hours", type=float, default=8.0)
+    p_frac.add_argument("--workers", type=int, default=None, help="default: auto from VM CPU count (up to 4)")
+    p_frac.add_argument("--compile", action="store_true")
+    p_frac.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
+
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    if args.reuse_session and not args.session:
+        raise SystemExit("--reuse-session requires --session NAME")
+    run_on_colab(args)
+
+
+if __name__ == "__main__":
+    main()

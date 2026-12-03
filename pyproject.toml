@@ -1,0 +1,23 @@
+[project]
+name = "geometric-dnn"
+version = "0.1.0"
+description = "GPU-native geometric algebra kernels for testing GA-structured hidden representations"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "torch>=2.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gdnn"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
