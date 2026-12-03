@@ -420,39 +420,38 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     print(f"Warning: could not download results ({exc})", flush=True)
 
             if not args.keep:
-                _run_cmd(_colab_cmd(colab_config, "stop", "-s", session), dry_run=args.dry_run)
+                with _PROVISION_LOCK:
+                    _run_cmd(_colab_cmd(colab_config, "stop", "-s", session), dry_run=args.dry_run)
             else:
                 print(f"Keeping Colab session {session!r} alive. Stop it later with: colab stop -s {session}", flush=True)
 
 
 def _run_sharded_fraction(args: argparse.Namespace, buckets: list[list[str]]) -> None:
-    """Fan out disjoint task buckets across parallel Colab VMs with isolated CLI state files."""
+    """Fan out disjoint task buckets across parallel Colab VMs using distinct named sessions."""
     base_ts = int(time.time())
     print(f"Fanning out {sum(len(b) for b in buckets)} tasks across {len(buckets)} parallel Colab VMs:", flush=True)
     for i, bucket in enumerate(buckets):
         print(f"  shard {i}: {', '.join(bucket)}", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="gdnn-colab-shards-") as cfg_tmp:
-        shard_args_list: list[argparse.Namespace] = []
-        for i, bucket in enumerate(buckets):
-            sa = copy.copy(args)
-            sa.shards = 1
-            sa.tasks = ",".join(bucket)
-            sa.session = f"{args.session or f'gdnn-{base_ts}'}-s{i}"
-            sa.colab_config = str(Path(cfg_tmp) / f"sessions-s{i}.json")
-            sa.skip_summary_extract = True
-            shard_args_list.append(sa)
+    shard_args_list: list[argparse.Namespace] = []
+    for i, bucket in enumerate(buckets):
+        sa = copy.copy(args)
+        sa.shards = 1
+        sa.tasks = ",".join(bucket)
+        sa.session = f"{args.session or f'gdnn-{base_ts}'}-s{i}"
+        sa.skip_summary_extract = True
+        shard_args_list.append(sa)
 
-        errors: list[tuple[int, BaseException]] = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(buckets)) as pool:
-            futs = {pool.submit(run_on_colab, sa): i for i, sa in enumerate(shard_args_list)}
-            for fut in concurrent.futures.as_completed(futs):
-                idx = futs[fut]
-                try:
-                    fut.result()
-                except BaseException as exc:
-                    errors.append((idx, exc))
-                    print(f"Shard {idx} ({','.join(buckets[idx])}) ended with error: {exc}", flush=True)
+    errors: list[tuple[int, BaseException]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(buckets)) as pool:
+        futs = {pool.submit(run_on_colab, sa): i for i, sa in enumerate(shard_args_list)}
+        for fut in concurrent.futures.as_completed(futs):
+            idx = futs[fut]
+            try:
+                fut.result()
+            except BaseException as exc:
+                errors.append((idx, exc))
+                print(f"Shard {idx} ({','.join(buckets[idx])}) ended with error: {exc}", flush=True)
 
     if not args.dry_run:
         # Rebuild unified summary.md across all local tasks after every shard has synced.
