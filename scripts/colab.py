@@ -137,18 +137,47 @@ print(f"Colab ready: torch={{torch.__version__}} cuda={{torch.version.cuda}} dev
 """
 
 
-def remote_exec_commands_script(commands: list[list[str]]) -> str:
-    """Python snippet executed on Colab over SSH to run commands with live stdout and exact exit codes."""
+def remote_exec_commands_script(commands: list[list[str]], pack_results: bool = False, include_models: bool = False) -> str:
+    """Python snippet executed on Colab over SSH to run commands and pack results in the same session."""
+    pack_snippet = (
+        f"""
+    res_dir = pathlib.Path({REMOTE_ROOT!r}) / "results"
+    archive = pathlib.Path("/content/gdnn_results.tar.gz")
+    if archive.exists():
+        archive.unlink()
+    count = 0
+    with tarfile.open(archive, "w:gz") as tar:
+        if res_dir.exists():
+            for p in sorted(res_dir.rglob("*")):
+                if not p.is_file() or p.suffix == ".tmp":
+                    continue
+                if not {include_models!r} and p.suffix == ".pt":
+                    continue
+                tar.add(p, arcname=str(p.relative_to(res_dir)))
+                count += 1
+    size_kb = archive.stat().st_size / 1024 if archive.exists() else 0
+    print(f"Packed {{count}} result files ({{size_kb:.1f}} KB) -> {{archive}}", flush=True)
+"""
+        if pack_results
+        else "    pass\n"
+    )
     return f"""
-import os, subprocess, sys
+import os, pathlib, subprocess, sys, tarfile
 
 env = {{**os.environ, "PYTHONPATH": "{REMOTE_ROOT}/src", "PYTHONUNBUFFERED": "1"}}
 commands = {json.dumps(commands)}
-for cmd in commands:
-    print(f"=== running: {{' '.join(cmd)}} ===", flush=True)
-    done = subprocess.run(cmd, cwd={REMOTE_ROOT!r}, env=env)
-    if done.returncode != 0:
-        sys.exit(done.returncode)
+exit_code = 0
+try:
+    for cmd in commands:
+        print(f"=== running: {{' '.join(cmd)}} ===", flush=True)
+        done = subprocess.run(cmd, cwd={REMOTE_ROOT!r}, env=env)
+        if done.returncode != 0:
+            exit_code = done.returncode
+            break
+finally:
+{pack_snippet}
+if exit_code != 0:
+    sys.exit(exit_code)
 """
 
 
@@ -359,17 +388,16 @@ def run_on_colab(args: argparse.Namespace) -> None:
                 _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
                 stdin_text=remote_bootstrap_script(resume_bundle is not None)
                 + "\n"
-                + remote_exec_commands_script(commands),
+                + remote_exec_commands_script(
+                    commands,
+                    pack_results=bool(resume_paths),
+                    include_models=args.download_models,
+                ),
                 dry_run=args.dry_run,
             )
         finally:
             if resume_paths:
                 try:
-                    _run_cmd(
-                        _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
-                        stdin_text=remote_pack_results_script(include_models=args.download_models),
-                        dry_run=args.dry_run,
-                    )
                     downloaded = tmp_dir / "gdnn_results.tar.gz"
                     _run_cmd(
                         _colab_cmd(colab_config, "download", "-s", session, "/content/gdnn_results.tar.gz", str(downloaded)),
