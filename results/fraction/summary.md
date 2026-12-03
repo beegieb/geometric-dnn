@@ -1,9 +1,9 @@
 Smallest training fraction down to which most fresh seeds hold 99% test accuracy (in brackets: all of them).
 '>' marks an arm that did not manage it at the largest fraction tried.
 
-| arm | modadd | s5 |
-|---|---|---|
-| square | 0.175 (0.175) | 0.35 (0.4) |
-| relu | 0.25 (0.25) | > 0.4 |
-| gsquare | 0.2 (0.25) | 0.25 (0.25) |
-| scrambled | 0.2 (0.25) | 0.3 (0.3) |
+| arm | modadd | z11xz11 | z29k4 | s5 | f110 |
+|---|---|---|---|---|---|
+| square | 0.175 (0.175) | 0.35 (0.35) | 0.35 (0.35) | 0.35 (0.4) | > 0.5 |
+| relu | 0.25 (0.25) | 0.35 (0.35) | > 0.5 | > 0.4 | > 0.5 |
+| gsquare | 0.2 (0.25) | 0.4 (0.4) | 0.35 (0.35) | 0.25 (0.25) | 0.35 (0.35) |
+| scrambled | 0.2 (0.25) | 0.35 (0.35) | 0.35 (0.35) | 0.3 (0.3) | 0.4 (0.4) |
