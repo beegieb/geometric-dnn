@@ -37,7 +37,7 @@ FRACTIONS = {
     "s5": (0.4, 0.35, 0.3, 0.25, 0.2, 0.175, 0.15, 0.125),
     **{name: WHOLE_RANGE for name in ("z11xz11", "d60", "f110", "z37k3", "z29k4", "z19k6")},
 }
-SETTINGS = [(lr, wd) for lr in (0.003, 0.01, 0.03, 0.1, 0.3) for wd in (0.1, 0.3, 1.0, 3.0, 10.0)]
+SETTINGS = [(lr, wd) for lr in (0.01, 0.03, 0.1, 0.3) for wd in (0.1, 0.3, 1.0, 3.0)]
 SELECTION_SEEDS, FRESH_SEEDS = (1, 2, 3), (4, 5, 6, 7, 8, 9, 10)
 
 

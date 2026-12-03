@@ -77,3 +77,9 @@ def test_colab_bundle_and_dry_run_commands(tmp_path):
     assert "--workers" in cmds[0] and "8" in cmds[0]
     assert len(resume_paths) == 2
     colab.run_on_colab(args)
+
+    assert colab.shard_tasks(["a", "b", "c", "d", "e", "f"], 3) == [["a", "d"], ["b", "e"], ["c", "f"]]
+    sharded = parser.parse_args(
+        ["fraction", "--gpu", "T4", "--arms", "relu,gsquare", "--tasks", "z11xz11,d60,f110,z37k3,z29k4,z19k6", "--shards", "3", "--dry-run"]
+    )
+    colab.run_on_colab(sharded)

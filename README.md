@@ -64,8 +64,8 @@ uv run python scripts/colab.py probe --gpu T4 --arms relu,square,gsquare,scrambl
 # 3. Run Experiment 1 (all 3 stages + report.md) with automatic GPU batching + torch.compile
 uv run python scripts/colab.py exp1 --gpu T4 --name modadd --arms relu,square,gsquare,scrambled
 
-# 4. Run Experiment 1b fraction sweep across groups (resumes from existing local JSONL logs)
-uv run python scripts/colab.py fraction --gpu T4 --arms square,relu,gsquare,scrambled --tasks modadd,s5
+# 4. Run Experiment 1b fraction sweep across groups (resumes locally; supports --shards K parallel VMs)
+uv run python scripts/colab.py fraction --gpu T4 --arms square,relu,gsquare,scrambled --tasks z11xz11,d60,f110,z37k3,z29k4,z19k6 --shards 3
 ```
 
 To keep a warm GPU session across iterations, pass `--session dev --keep` on the first run and
@@ -87,5 +87,5 @@ uv run python -m gdnn.experiments.runner fraction --arms square,relu,gsquare,scr
 Design notes:
 - Early stopping uses **validation accuracy only** (holding $\ge 99\%$ for 10 consecutive evaluations = 500 steps), never peeking at the test set.
 - Each seed varies model initialization, the train/val/test split, and any random block structure (`scrambled`, `xor-scrambled`, `random` basis/partition) independently.
-- Experiment 1b evaluates all arms on the same symmetric grid (`lr` $\in \{0.003, 0.01, 0.03, 0.1, 0.3\}$, `wd` $\in \{0.1, 0.3, 1, 3, 10\}$) across all 8 groups (`modadd`, `z11xz11`, `d60`, `z37k3`, `z29k4`, `z19k6`, `s5`, `f110`).
+- Experiment 1b evaluates all arms on the same symmetric 4x4 grid (`lr` $\in \{0.01, 0.03, 0.1, 0.3\}$, `wd` $\in \{0.1, 0.3, 1, 3\}$) across all 8 groups (`modadd`, `z11xz11`, `d60`, `z37k3`, `z29k4`, `z19k6`, `s5`, `f110`).
 - Raw `.jsonl` logs and `.pt` checkpoints are git-ignored; markdown reports (`report.md`, `summary.md`) stay lightweight and version-controllable.

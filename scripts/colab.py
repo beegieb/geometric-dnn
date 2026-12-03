@@ -23,11 +23,14 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import copy
 import json
 import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -277,13 +280,37 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
     raise ValueError(f"unknown command {args.command!r}")
 
 
+def _colab_cmd(colab_config: str | None, *args: str) -> list[str]:
+    prefix = ["colab", "--config", colab_config] if colab_config else ["colab"]
+    return [*prefix, *args]
+
+
+def shard_tasks(tasks: list[str], shards: int) -> list[list[str]]:
+    """Distribute tasks round-robin across up to ``shards`` disjoint non-empty buckets."""
+    k = max(1, min(shards, len(tasks)))
+    buckets: list[list[str]] = [[] for _ in range(k)]
+    for i, task in enumerate(tasks):
+        buckets[i % k].append(task)
+    return buckets
+
+
 def run_on_colab(args: argparse.Namespace) -> None:
     if not args.dry_run:
         require_colab_cli()
 
+    if args.command == "fraction" and getattr(args, "shards", 1) > 1:
+        tasks = [t.strip() for t in args.tasks.split(",") if t.strip()]
+        buckets = shard_tasks(tasks, args.shards)
+        if len(buckets) > 1:
+            if args.reuse_session:
+                raise SystemExit("--shards > 1 cannot be combined with --reuse-session")
+            _run_sharded_fraction(args, buckets)
+            return
+
     commands, resume_paths = build_remote_commands(args)
     session = args.session or f"gdnn-{int(time.time())}"
     created_session = not args.reuse_session
+    colab_config = getattr(args, "colab_config", None)
 
     with tempfile.TemporaryDirectory(prefix="gdnn-colab-") as tmp:
         tmp_dir = Path(tmp)
@@ -302,7 +329,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
             gpus = parse_gpus(args.gpu)
             last_err: SystemExit | None = None
             for gpu in gpus:
-                new_cmd = ["colab", "new", "--gpu", gpu, "-s", session]
+                new_cmd = _colab_cmd(colab_config, "new", "--gpu", gpu, "-s", session)
                 if args.high_mem:
                     new_cmd.append("--high-mem")
                 # Fail fast on non-final fallback candidates instead of waiting minutes on 503 retries.
@@ -319,14 +346,17 @@ def run_on_colab(args: argparse.Namespace) -> None:
                 raise last_err
 
         try:
-            _run_cmd(["colab", "upload", "-s", session, str(code_bundle), "/content/gdnn_code.tar.gz"], dry_run=args.dry_run)
+            _run_cmd(
+                _colab_cmd(colab_config, "upload", "-s", session, str(code_bundle), "/content/gdnn_code.tar.gz"),
+                dry_run=args.dry_run,
+            )
             if resume_bundle is not None:
                 _run_cmd(
-                    ["colab", "upload", "-s", session, str(resume_bundle), "/content/gdnn_resume.tar.gz"],
+                    _colab_cmd(colab_config, "upload", "-s", session, str(resume_bundle), "/content/gdnn_resume.tar.gz"),
                     dry_run=args.dry_run,
                 )
             _run_cmd(
-                ["colab", "ssh", "-s", session, "--", "python3", "-"],
+                _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
                 stdin_text=remote_bootstrap_script(resume_bundle is not None)
                 + "\n"
                 + remote_exec_commands_script(commands),
@@ -336,28 +366,76 @@ def run_on_colab(args: argparse.Namespace) -> None:
             if resume_paths:
                 try:
                     _run_cmd(
-                        ["colab", "ssh", "-s", session, "--", "python3", "-"],
+                        _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
                         stdin_text=remote_pack_results_script(include_models=args.download_models),
                         dry_run=args.dry_run,
                     )
                     downloaded = tmp_dir / "gdnn_results.tar.gz"
                     _run_cmd(
-                        ["colab", "download", "-s", session, "/content/gdnn_results.tar.gz", str(downloaded)],
+                        _colab_cmd(colab_config, "download", "-s", session, "/content/gdnn_results.tar.gz", str(downloaded)),
                         dry_run=args.dry_run,
                     )
                     if not args.dry_run and downloaded.exists():
                         out_dir = ROOT / "results"
                         out_dir.mkdir(parents=True, exist_ok=True)
                         with tarfile.open(downloaded, "r:gz") as tar:
-                            tar.extractall(out_dir, filter="data")
+                            for member in tar.getmembers():
+                                # Avoid shards clobbering each other's top-level summary.md; rebuilt after merge.
+                                if getattr(args, "skip_summary_extract", False) and member.name == "fraction/summary.md":
+                                    continue
+                                tar.extract(member, out_dir, filter="data")
                         print(f"Synced remote results -> {out_dir}", flush=True)
                 except SystemExit as exc:
                     print(f"Warning: could not download results ({exc})", flush=True)
 
             if not args.keep:
-                _run_cmd(["colab", "stop", "-s", session], dry_run=args.dry_run)
+                _run_cmd(_colab_cmd(colab_config, "stop", "-s", session), dry_run=args.dry_run)
             else:
                 print(f"Keeping Colab session {session!r} alive. Stop it later with: colab stop -s {session}", flush=True)
+
+
+def _run_sharded_fraction(args: argparse.Namespace, buckets: list[list[str]]) -> None:
+    """Fan out disjoint task buckets across parallel Colab VMs with isolated CLI state files."""
+    base_ts = int(time.time())
+    print(f"Fanning out {sum(len(b) for b in buckets)} tasks across {len(buckets)} parallel Colab VMs:", flush=True)
+    for i, bucket in enumerate(buckets):
+        print(f"  shard {i}: {', '.join(bucket)}", flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="gdnn-colab-shards-") as cfg_tmp:
+        shard_args_list: list[argparse.Namespace] = []
+        for i, bucket in enumerate(buckets):
+            sa = copy.copy(args)
+            sa.shards = 1
+            sa.tasks = ",".join(bucket)
+            sa.session = f"{args.session or f'gdnn-{base_ts}'}-s{i}"
+            sa.colab_config = str(Path(cfg_tmp) / f"sessions-s{i}.json")
+            sa.skip_summary_extract = True
+            shard_args_list.append(sa)
+
+        errors: list[tuple[int, BaseException]] = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(buckets)) as pool:
+            futs = {pool.submit(run_on_colab, sa): i for i, sa in enumerate(shard_args_list)}
+            for fut in concurrent.futures.as_completed(futs):
+                idx = futs[fut]
+                try:
+                    fut.result()
+                except BaseException as exc:
+                    errors.append((idx, exc))
+                    print(f"Shard {idx} ({','.join(buckets[idx])}) ended with error: {exc}", flush=True)
+
+    if not args.dry_run:
+        # Rebuild unified summary.md across all local tasks after every shard has synced.
+        sys.path.insert(0, str(ROOT / "src"))
+        from gdnn.experiments import fraction, modadd
+
+        results = ROOT / "results" / "fraction"
+        finished = {t: rows for t in modadd.TASKS if (rows := modadd.load(results / t / "final.jsonl"))}
+        if finished:
+            (results / "summary.md").write_text(fraction.summary(finished) + "\n")
+            print(f"Rebuilt unified {results / 'summary.md'} across {len(finished)} tasks", flush=True)
+
+    if errors:
+        raise SystemExit(f"{len(errors)} of {len(buckets)} shards failed; re-run to resume remaining tasks")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -417,6 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_frac.add_argument("--budget-hours", type=float, default=8.0)
     p_frac.add_argument("--workers", type=int, default=None, help="fallback worker count when --batch-models 1")
     p_frac.add_argument("--batch-models", type=int, default=None, help="models per GPU batch (default: auto)")
+    p_frac.add_argument("--shards", type=int, default=1, help="parallel Colab VMs to fan tasks across (default: 1)")
     p_frac.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True, help="use torch.compile (default: on)")
     p_frac.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
 
