@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -40,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REMOTE_ROOT = "/content/geometric-dnn"
 BUNDLE_INCLUDES = ("pyproject.toml", "src/gdnn", "tests", "bench", "scripts")
 VALID_GPUS = ("T4", "L4", "G4", "A100", "H100")
+_PROVISION_LOCK = threading.Lock()
 
 
 def parse_gpus(spec: str) -> list[str]:
@@ -357,20 +359,21 @@ def run_on_colab(args: argparse.Namespace) -> None:
         if created_session:
             gpus = parse_gpus(args.gpu)
             last_err: SystemExit | None = None
-            for gpu in gpus:
-                new_cmd = _colab_cmd(colab_config, "new", "--gpu", gpu, "-s", session)
-                if args.high_mem:
-                    new_cmd.append("--high-mem")
-                # Fail fast on non-final fallback candidates instead of waiting minutes on 503 retries.
-                extra_env = {"COLAB_CLI_RETRIES": "0", "COLAB_CLI_RETRY_BACKOFF": "0"} if gpu != gpus[-1] else None
-                try:
-                    _run_cmd(new_cmd, dry_run=args.dry_run, extra_env=extra_env)
-                    last_err = None
-                    break
-                except SystemExit as exc:
-                    last_err = exc
-                    if gpu != gpus[-1]:
-                        print(f"GPU {gpu} unavailable, falling back to next candidate...", flush=True)
+            with _PROVISION_LOCK:
+                for gpu in gpus:
+                    new_cmd = _colab_cmd(colab_config, "new", "--gpu", gpu, "-s", session)
+                    if args.high_mem:
+                        new_cmd.append("--high-mem")
+                    # Fail fast on non-final fallback candidates instead of waiting minutes on 503 retries.
+                    extra_env = {"COLAB_CLI_RETRIES": "0", "COLAB_CLI_RETRY_BACKOFF": "0"} if gpu != gpus[-1] else None
+                    try:
+                        _run_cmd(new_cmd, dry_run=args.dry_run, extra_env=extra_env)
+                        last_err = None
+                        break
+                    except SystemExit as exc:
+                        last_err = exc
+                        if gpu != gpus[-1]:
+                            print(f"GPU {gpu} unavailable, falling back to next candidate...", flush=True)
             if last_err is not None:
                 raise last_err
 
