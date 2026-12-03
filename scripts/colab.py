@@ -135,7 +135,7 @@ print(f"Colab ready: torch={{torch.__version__}} cuda={{torch.version.cuda}} dev
 
 
 def remote_exec_commands_script(commands: list[list[str]]) -> str:
-    """Python snippet executed on Colab to run commands and stream output live over Jupyter IOPub."""
+    """Python snippet executed on Colab over SSH to run commands with live stdout and exact exit codes."""
     return f"""
 import os, subprocess, sys
 
@@ -143,22 +143,9 @@ env = {{**os.environ, "PYTHONPATH": "{REMOTE_ROOT}/src", "PYTHONUNBUFFERED": "1"
 commands = {json.dumps(commands)}
 for cmd in commands:
     print(f"=== running: {{' '.join(cmd)}} ===", flush=True)
-    proc = subprocess.Popen(
-        cmd,
-        cwd={REMOTE_ROOT!r},
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        sys.stdout.write(line)
-        sys.stdout.flush()
-    code = proc.wait()
-    if code != 0:
-        raise RuntimeError(f"command exited with status {{code}}: {{' '.join(cmd)}}")
+    done = subprocess.run(cmd, cwd={REMOTE_ROOT!r}, env=env)
+    if done.returncode != 0:
+        sys.exit(done.returncode)
 """
 
 
@@ -339,7 +326,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     dry_run=args.dry_run,
                 )
             _run_cmd(
-                ["colab", "exec", "-s", session, "--timeout", str(args.exec_timeout)],
+                ["colab", "ssh", "-s", session, "--", "python3", "-"],
                 stdin_text=remote_bootstrap_script(resume_bundle is not None)
                 + "\n"
                 + remote_exec_commands_script(commands),
@@ -349,7 +336,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
             if resume_paths:
                 try:
                     _run_cmd(
-                        ["colab", "exec", "-s", session, "--timeout", "120"],
+                        ["colab", "ssh", "-s", session, "--", "python3", "-"],
                         stdin_text=remote_pack_results_script(include_models=args.download_models),
                         dry_run=args.dry_run,
                     )
