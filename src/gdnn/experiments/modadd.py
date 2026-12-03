@@ -89,8 +89,9 @@ def basis(name: str, generators: int, seed: int = 0) -> Tensor:
 class MatrixCoordinates(nn.Module):
     """Reads hidden vectors as square matrices through a fixed orthogonal basis.
 
-    Uses ``MatrixKernel`` (O(8^(n/2))) for ``blade``, a zero-copy reshape for ``matrix``,
-    and a dense orthogonal change of basis for ``random``.
+    Uses a zero-copy reshape for ``matrix``, an L2-cached dense orthogonal matmul for ``blade``
+    at n <= 8 (where one GEMM beats multi-kernel launch overhead), ``MatrixKernel`` (O(8^(n/2)))
+    for ``blade`` at n >= 10, and a dense orthogonal change of basis for ``random``.
     """
 
     def __init__(self, name: str, generators: int, seed: int = 0):
@@ -100,22 +101,25 @@ class MatrixCoordinates(nn.Module):
         self.name = name
         self.size = dims(generators)[1]
         self._scale = math.sqrt(self.size)
-        if name == "blade":
+        self._use_kernel = name == "blade" and generators > 8
+        if self._use_kernel:
             self.kernel = Algebra(generators).matrix
+        elif name == "blade":
+            self.register_buffer("rows", basis("blade", generators), persistent=False)
         elif name == "random":
             self.register_buffer("rows", basis("random", generators, seed), persistent=True)
 
     def to_matrix(self, h: Tensor) -> Tensor:
         if self.name == "matrix":
             return h.unflatten(-1, (self.size, self.size))
-        if self.name == "blade":
+        if self._use_kernel:
             return self.kernel.to_matrix(h).squeeze(-3) / self._scale
         return (h @ self.rows).unflatten(-1, (self.size, self.size))
 
     def from_matrix(self, m: Tensor) -> Tensor:
         if self.name == "matrix":
             return m.flatten(-2)
-        if self.name == "blade":
+        if self._use_kernel:
             return self.kernel.from_matrix(m.unsqueeze(-3)) * self._scale
         return m.flatten(-2) @ self.rows.T
 
@@ -398,6 +402,8 @@ def split(
 
 
 def run(cfg: Config, device: str, save_to: Path | None = None, compile_model: bool = False) -> dict:
+    if device.startswith("cuda"):
+        torch.set_float32_matmul_precision("high")
     torch.manual_seed(cfg.seed)
     raw_model = Net(cfg.arm, cfg.embed_std, cfg.generators, task(cfg.task).tokens, seed=cfg.seed).to(device)
     model = torch.compile(raw_model) if compile_model else raw_model
@@ -405,15 +411,22 @@ def run(cfg: Config, device: str, save_to: Path | None = None, compile_model: bo
         name: tuple(t.to(device) for t in part)
         for name, part in split(cfg.train_fraction, cfg.task, seed=cfg.seed).items()
     }
-    opt = torch.optim.AdamW(raw_model.parameters(), lr=cfg.lr, weight_decay=cfg.wd, betas=(0.9, 0.98))
+    opt = torch.optim.AdamW(
+        raw_model.parameters(),
+        lr=cfg.lr,
+        weight_decay=cfg.wd,
+        betas=(0.9, 0.98),
+        fused=device.startswith("cuda"),
+    )
 
     reached: dict[str, int | None] = {"val": None, "test": None}
     acc = {name: 0.0 for name in data}
     curve, streak, step, loss = [], 0, 0, torch.tensor(float("nan"))
+    a_train, b_train, y_train = data["train"]
     start = time.perf_counter()
     for step in range(1, cfg.steps + 1):
-        a, b, y = data["train"]
-        loss = F.cross_entropy(model(a, b), y)
+        train_logits = model(a_train, b_train)
+        loss = F.cross_entropy(train_logits, y_train)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
@@ -423,7 +436,14 @@ def run(cfg: Config, device: str, save_to: Path | None = None, compile_model: bo
             acc = {name: 0.0 for name in data}
             break
         with torch.no_grad():
-            acc = {name: (model(a, b).argmax(-1) == y).float().mean().item() for name, (a, b, y) in data.items()}
+            acc = {
+                "train": (train_logits.detach().argmax(-1) == y_train).float().mean().item(),
+                **{
+                    name: (model(a, b).argmax(-1) == y).float().mean().item()
+                    for name in ("val", "test")
+                    for a, b, y in (data[name],)
+                },
+            }
         curve.append([step, round(loss.item(), 5), *(round(acc[name], 4) for name in ("train", "val", "test"))])
         for name in reached:
             if reached[name] is None and acc[name] >= TARGET:

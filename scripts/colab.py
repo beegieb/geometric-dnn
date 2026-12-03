@@ -213,6 +213,8 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
         ]
         if args.workers_list:
             cmd += ["--workers-list", args.workers_list]
+        if args.batch_list:
+            cmd += ["--batch-list", args.batch_list]
         if args.compile:
             cmd += ["--compile"]
         return [cmd], []
@@ -246,6 +248,8 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
         ]
         if args.workers is not None:
             cmd += ["--workers", str(args.workers)]
+        if args.batch_models is not None:
+            cmd += ["--batch-models", str(args.batch_models)]
         if args.compile:
             cmd += ["--compile"]
         if args.sync_dir:
@@ -275,6 +279,8 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
         ]
         if args.workers is not None:
             cmd += ["--workers", str(args.workers)]
+        if args.batch_models is not None:
+            cmd += ["--batch-models", str(args.batch_models)]
         if args.compile:
             cmd += ["--compile"]
         if args.sync_dir:
@@ -313,7 +319,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
                 if args.high_mem:
                     new_cmd.append("--high-mem")
                 # Fail fast on non-final fallback candidates instead of waiting minutes on 503 retries.
-                extra_env = {"COLAB_CLI_RETRIES": "0"} if gpu != gpus[-1] else None
+                extra_env = {"COLAB_CLI_RETRIES": "0", "COLAB_CLI_RETRY_BACKOFF": "0"} if gpu != gpus[-1] else None
                 try:
                     _run_cmd(new_cmd, dry_run=args.dry_run, extra_env=extra_env)
                     last_err = None
@@ -333,13 +339,10 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     dry_run=args.dry_run,
                 )
             _run_cmd(
-                ["colab", "exec", "-s", session, "--timeout", "120"],
-                stdin_text=remote_bootstrap_script(resume_bundle is not None),
-                dry_run=args.dry_run,
-            )
-            _run_cmd(
                 ["colab", "exec", "-s", session, "--timeout", str(args.exec_timeout)],
-                stdin_text=remote_exec_commands_script(commands),
+                stdin_text=remote_bootstrap_script(resume_bundle is not None)
+                + "\n"
+                + remote_exec_commands_script(commands),
                 dry_run=args.dry_run,
             )
         finally:
@@ -375,8 +378,8 @@ def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
         "--gpu",
-        default="L4,T4",
-        help="Colab GPU type or comma-separated fallback list from T4,L4,G4,A100,H100 (default: L4,T4)",
+        default="T4",
+        help="Colab GPU type or comma-separated fallback list from T4,L4,G4,A100,H100 (default: T4)",
     )
     common.add_argument("--high-mem", action="store_true", help="request high-RAM Colab shape")
     common.add_argument("--session", help="Colab session name (default: ephemeral timestamped name)")
@@ -397,11 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_suite = sub.add_parser("suite", parents=[common], help="run pytest and CUDA kernel benchmark on Colab")
     p_suite.add_argument("--budget-gb", type=float, default=2.0)
 
-    p_probe = sub.add_parser("probe", parents=[common], help="benchmark ms/step and multi-worker scaling on Colab")
+    p_probe = sub.add_parser("probe", parents=[common], help="benchmark ms/step, workers, and batched scaling on Colab")
     p_probe.add_argument("--arms", default="relu,square,gsquare,scrambled")
     p_probe.add_argument("--generators", type=int, default=8)
     p_probe.add_argument("--steps", type=int, default=1000)
-    p_probe.add_argument("--workers-list", default="1,2,4")
+    p_probe.add_argument("--workers-list", default=None)
+    p_probe.add_argument("--batch-list", default="1,8,16")
     p_probe.add_argument("--compile", action="store_true")
 
     p_exp1 = sub.add_parser("exp1", parents=[common], help="run Experiment 1's 3 stages on Colab")
@@ -413,8 +417,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp1.add_argument("--wds", default="0.1,0.3,1,3,10")
     p_exp1.add_argument("--task", default="modadd")
     p_exp1.add_argument("--train-fraction", type=float, default=0.3)
-    p_exp1.add_argument("--workers", type=int, default=None, help="default: auto from VM CPU count (up to 4)")
-    p_exp1.add_argument("--compile", action="store_true")
+    p_exp1.add_argument("--workers", type=int, default=None, help="fallback worker count when --batch-models 1")
+    p_exp1.add_argument("--batch-models", type=int, default=None, help="models per GPU batch (default: auto)")
+    p_exp1.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True, help="use torch.compile (default: on)")
     p_exp1.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
 
     p_frac = sub.add_parser("fraction", parents=[common], help="run Experiment 1b fraction sweep on Colab")
@@ -423,8 +428,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_frac.add_argument("--generators", type=int, default=8)
     p_frac.add_argument("--steps", type=int, default=10000)
     p_frac.add_argument("--budget-hours", type=float, default=8.0)
-    p_frac.add_argument("--workers", type=int, default=None, help="default: auto from VM CPU count (up to 4)")
-    p_frac.add_argument("--compile", action="store_true")
+    p_frac.add_argument("--workers", type=int, default=None, help="fallback worker count when --batch-models 1")
+    p_frac.add_argument("--batch-models", type=int, default=None, help="models per GPU batch (default: auto)")
+    p_frac.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True, help="use torch.compile (default: on)")
     p_frac.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
 
     return parser

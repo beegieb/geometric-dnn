@@ -58,14 +58,14 @@ multiple independent training configs concurrently on a single GPU (`--workers 8
 # 1. Run tests and CUDA kernel benchmarks on a Colab T4
 uv run python scripts/colab.py suite --gpu T4
 
-# 2. Measure single-run speed and steady-state multi-worker scaling (auto-falls back L4 -> T4)
-uv run python scripts/colab.py probe --gpu L4,T4 --arms relu,square,gsquare --workers-list 1,2,4
+# 2. Measure single-run speed and batched ensemble scaling on a Colab GPU
+uv run python scripts/colab.py probe --gpu T4 --arms relu,square,gsquare,scrambled --batch-list 1,8,16
 
-# 3. Run Experiment 1 (all 3 stages + report.md) on Colab (auto-picks workers from VM CPU count)
-uv run python scripts/colab.py exp1 --gpu L4,T4 --name modadd --arms relu,square,gsquare,scrambled
+# 3. Run Experiment 1 (all 3 stages + report.md) with automatic GPU batching + torch.compile
+uv run python scripts/colab.py exp1 --gpu T4 --name modadd --arms relu,square,gsquare,scrambled
 
 # 4. Run Experiment 1b fraction sweep across groups (resumes from existing local JSONL logs)
-uv run python scripts/colab.py fraction --gpu L4,T4 --arms square,relu,gsquare,scrambled --tasks modadd,s5
+uv run python scripts/colab.py fraction --gpu T4 --arms square,relu,gsquare,scrambled --tasks modadd,s5
 ```
 
 To keep a warm GPU session across iterations, pass `--session dev --keep` on the first run and

@@ -18,12 +18,13 @@ import multiprocessing as mp
 import os
 import shutil
 import time
+from collections import defaultdict
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Callable
 
 from ..algebra import pick_device
-from . import fraction, modadd, modadd_report
+from . import batched, fraction, modadd, modadd_report
 
 
 def default_workers(device: str) -> int:
@@ -84,8 +85,13 @@ def run_stage(
     save_dir: Path | None = None,
     compile_model: bool = False,
     retries: int = 1,
+    batch_models: int | None = None,
 ) -> int:
-    """Run every config not yet recorded (or missing its checkpoint), returning count executed."""
+    """Run every config not yet recorded (or missing its checkpoint), returning count executed.
+
+    When ``batch_models`` is > 1 (or None on CUDA), homogeneous configs are packed into vectorized
+    in-process ensembles via ``batched.run_batch`` to saturate GPU SMs without process overhead.
+    """
     if not configs:
         return 0
     path_of = path if callable(path) else (lambda _task: path)
@@ -94,6 +100,7 @@ def run_stage(
         folder.mkdir(parents=True, exist_ok=True)
     multi_task = len({cfg.task for cfg in configs}) > 1 or len({cfg.train_fraction for cfg in configs}) > 1
     label = ", ".join(f"{p.parent.name}/{p.name}" for p in paths)
+    use_batching = (batch_models is None and device.startswith("cuda")) or (batch_models is not None and batch_models > 1)
 
     def load_done() -> set[str]:
         return {modadd.config_of(row).key() for p in paths for row in modadd.load(p)}
@@ -111,15 +118,52 @@ def run_stage(
     for attempt in range(retries + 1):
         done = load_done()
         todo = pending(done)
+        mode = f"batched(max={batch_models or 'auto'})" if use_batching else f"workers={workers}"
         print(
             f"{label}: {len(todo)} runs to do, {len(configs) - len(todo)} done "
-            f"(device={device}, workers={workers}, attempt={attempt + 1})",
+            f"(device={device}, {mode}, compile={compile_model}, attempt={attempt + 1})",
             flush=True,
         )
         if not todo:
             return executed
 
         failed = 0
+        if use_batching:
+            groups: dict[tuple, list[tuple[modadd.Config, Path | None]]] = defaultdict(list)
+            unbatchable: list[tuple[modadd.Config, Path | None]] = []
+            for cfg, save_to in todo:
+                if batched.is_batchable(cfg.arm):
+                    key = (cfg.task, cfg.train_fraction, cfg.arm, cfg.generators, cfg.embed_std, cfg.steps)
+                    groups[key].append((cfg, save_to))
+                else:
+                    unbatchable.append((cfg, save_to))
+
+            for key, items in groups.items():
+                arm, generators = key[2], key[3]
+                items.sort(key=lambda item: (item[0].seed, item[0].lr, item[0].wd))
+                chunk_size = batch_models if batch_models is not None else batched.recommended_batch_size(arm, generators, device)
+                for i in range(0, len(items), chunk_size):
+                    chunk = items[i : i + chunk_size]
+                    chunk_cfgs = [c for c, _ in chunk]
+                    chunk_saves = [s for _, s in chunk]
+                    try:
+                        rows = batched.run_batch(
+                            chunk_cfgs,
+                            device,
+                            save_paths=chunk_saves,
+                            on_complete=lambda cfg, row: _record_row(row, cfg, done, path_of),
+                            compile_model=compile_model,
+                        )
+                        executed += len(rows)
+                    except Exception as exc:
+                        failed += len(chunk)
+                        print(f"  batch failed {arm} ({len(chunk)} runs): {exc!r}"[:300], flush=True)
+            todo = unbatchable
+            if not todo:
+                if not failed:
+                    return executed
+                continue
+
         if workers <= 1:
             for cfg, save_to in todo:
                 try:
@@ -187,9 +231,10 @@ def probe(
     steps: int = 300,
     device: str | None = None,
     workers_list: list[int] | None = None,
+    batch_list: list[int] | None = None,
     compile_model: bool = False,
 ) -> dict[str, float]:
-    """Measure single-run ms/step and optional multi-worker throughput on the current device."""
+    """Measure single-run ms/step, optional multi-worker scaling, and batched ensemble scaling."""
     device = device or pick_device()
     out: dict[str, float] = {}
     print(f"Probing device={device} generators={generators} steps={steps} compile={compile_model}", flush=True)
@@ -199,6 +244,24 @@ def probe(
         ms = 1000.0 * modadd.run(cfg, device, compile_model=compile_model)["seconds"] / steps
         out[arm] = ms
         print(f"  {arm:<22} {ms:7.2f} ms/step", flush=True)
+
+    if batch_list:
+        print("\nIn-process batched ensemble scaling:", flush=True)
+        for arm in arms:
+            if not batched.is_batchable(arm):
+                continue
+            for m in batch_list:
+                warm = [modadd.Config(arm, 1e-3, 1.0, s, steps=50, generators=generators) for s in range(m)]
+                cfgs = [modadd.Config(arm, 1e-3, 1.0, s, steps=steps, generators=generators) for s in range(m)]
+                batched.run_batch(warm, device, compile_model=compile_model)
+                start = time.perf_counter()
+                batched.run_batch(cfgs, device, compile_model=compile_model)
+                elapsed = time.perf_counter() - start
+                print(
+                    f"  {arm:<14} batch={m:<2} {m} runs x {steps} steps in {elapsed:5.2f}s "
+                    f"({elapsed / m:5.2f}s/run effective, {m * steps / elapsed:8.0f} steps/s aggregate)",
+                    flush=True,
+                )
 
     if workers_list:
         probe_arm = arms[0]
@@ -239,6 +302,7 @@ def run_experiment1(
     workers: int | None = None,
     compile_model: bool = False,
     sync_dir: Path | None = None,
+    batch_models: int | None = None,
 ) -> None:
     """Run Experiment 1's three selection stages and write report.md."""
     device = device or pick_device()
@@ -261,11 +325,18 @@ def run_experiment1(
         ]
 
     grid = [modadd.Config(arm, lr, wd, 0, **shared) for arm in arms for lr in lrs for wd in wds]
-    run_stage(grid, out / "tune.jsonl", device, workers=workers, compile_model=compile_model)
+    run_stage(grid, out / "tune.jsonl", device, workers=workers, compile_model=compile_model, batch_models=batch_models)
     if sync_dir:
         sync_tree(out, sync_dir)
 
-    run_stage(best(out / "tune.jsonl", 3, (1, 2, 3)), out / "stage2.jsonl", device, workers=workers, compile_model=compile_model)
+    run_stage(
+        best(out / "tune.jsonl", 3, (1, 2, 3)),
+        out / "stage2.jsonl",
+        device,
+        workers=workers,
+        compile_model=compile_model,
+        batch_models=batch_models,
+    )
     if sync_dir:
         sync_tree(out, sync_dir)
 
@@ -276,6 +347,7 @@ def run_experiment1(
         workers=workers,
         save_dir=out / "models",
         compile_model=compile_model,
+        batch_models=batch_models,
     )
     report_text = modadd_report.render_report(modadd.load(out / "final.jsonl"), out / "models")
     (out / "report.md").write_text(report_text + "\n")
@@ -294,6 +366,7 @@ def run_fraction_sweep(
     budget_hours: float = 8.0,
     compile_model: bool = False,
     sync_dir: Path | None = None,
+    batch_models: int | None = None,
 ) -> None:
     """Experiment 1b across tasks, one training fraction step down at a time, with wall-clock budgeting."""
     device = device or pick_device()
@@ -333,6 +406,7 @@ def run_fraction_sweep(
             device,
             workers=workers,
             compile_model=compile_model,
+            batch_models=batch_models,
         )
 
         fresh: list[modadd.Config] = []
@@ -353,6 +427,7 @@ def run_fraction_sweep(
             device,
             workers=workers,
             compile_model=compile_model,
+            batch_models=batch_models,
         )
 
         for task in step:
@@ -370,11 +445,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_probe = sub.add_parser("probe", help="benchmark single-run ms/step and multi-worker scaling")
+    p_probe = sub.add_parser("probe", help="benchmark single-run ms/step, multi-worker, and batched scaling")
     p_probe.add_argument("--arms", default="relu,square,gsquare,scrambled")
     p_probe.add_argument("--generators", type=int, default=8)
     p_probe.add_argument("--steps", type=int, default=300)
-    p_probe.add_argument("--workers-list", help="comma-separated worker counts to benchmark, e.g. 1,4,8")
+    p_probe.add_argument("--workers-list", help="comma-separated worker counts to benchmark, e.g. 1,2,4")
+    p_probe.add_argument("--batch-list", help="comma-separated batched ensemble sizes to benchmark, e.g. 1,8,25")
     p_probe.add_argument("--device", default=pick_device())
     p_probe.add_argument("--compile", action="store_true")
 
@@ -390,6 +466,7 @@ def main() -> None:
     p_exp1.add_argument("--train-fraction", type=float, default=0.3)
     p_exp1.add_argument("--device", default=pick_device())
     p_exp1.add_argument("--workers", type=int, default=None)
+    p_exp1.add_argument("--batch-models", type=int, default=None, help="models per GPU batch (default: auto on CUDA, 1 to disable)")
     p_exp1.add_argument("--compile", action="store_true")
     p_exp1.add_argument("--sync-dir", type=Path, help="mirror outputs here after each stage (e.g. Drive path)")
 
@@ -402,18 +479,21 @@ def main() -> None:
     p_frac.add_argument("--budget-hours", type=float, default=8.0, help="wall-clock cap in hours")
     p_frac.add_argument("--device", default=pick_device())
     p_frac.add_argument("--workers", type=int, default=None)
+    p_frac.add_argument("--batch-models", type=int, default=None, help="models per GPU batch (default: auto on CUDA, 1 to disable)")
     p_frac.add_argument("--compile", action="store_true")
     p_frac.add_argument("--sync-dir", type=Path, help="mirror outputs here after each fraction (e.g. Drive path)")
 
     args = parser.parse_args()
     if args.command == "probe":
         workers_list = [int(w) for w in args.workers_list.split(",")] if args.workers_list else None
+        batch_list = [int(m) for m in args.batch_list.split(",")] if args.batch_list else None
         probe(
             args.arms.split(","),
             generators=args.generators,
             steps=args.steps,
             device=args.device,
             workers_list=workers_list,
+            batch_list=batch_list,
             compile_model=args.compile,
         )
     elif args.command == "exp1":
@@ -430,6 +510,7 @@ def main() -> None:
             workers=args.workers,
             compile_model=args.compile,
             sync_dir=args.sync_dir,
+            batch_models=args.batch_models,
         )
     else:
         run_fraction_sweep(
@@ -443,6 +524,7 @@ def main() -> None:
             budget_hours=args.budget_hours,
             compile_model=args.compile,
             sync_dir=args.sync_dir,
+            batch_models=args.batch_models,
         )
 
 
