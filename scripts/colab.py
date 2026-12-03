@@ -139,8 +139,13 @@ print(f"Colab ready: torch={{torch.__version__}} cuda={{torch.version.cuda}} dev
 """
 
 
-def remote_exec_commands_script(commands: list[list[str]], pack_results: bool = False, include_models: bool = False) -> str:
-    """Python snippet executed on Colab over SSH to run commands and pack results in the same session."""
+def remote_exec_commands_script(
+    commands: list[list[str]],
+    pack_results: bool = False,
+    include_models: bool = False,
+    stream_to_stdout: bool = False,
+) -> str:
+    """Python snippet executed on Colab to run commands and pack results in the same session."""
     pack_snippet = (
         f"""
     res_dir = pathlib.Path({REMOTE_ROOT!r}) / "results"
@@ -163,6 +168,41 @@ def remote_exec_commands_script(commands: list[list[str]], pack_results: bool = 
         if pack_results
         else "    pass\n"
     )
+    if stream_to_stdout:
+        run_block = f"""
+        proc = subprocess.Popen(
+            cmd,
+            cwd={REMOTE_ROOT!r},
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+        code = proc.wait()
+        if code != 0:
+            exit_code = code
+            break
+"""
+        exit_block = """
+if exit_code != 0:
+    raise RuntimeError(f"remote command exited with status {exit_code}")
+"""
+    else:
+        run_block = f"""
+        done = subprocess.run(cmd, cwd={REMOTE_ROOT!r}, env=env)
+        if done.returncode != 0:
+            exit_code = done.returncode
+            break
+"""
+        exit_block = """
+if exit_code != 0:
+    sys.exit(exit_code)
+"""
     return f"""
 import os, pathlib, subprocess, sys, tarfile
 
@@ -172,14 +212,10 @@ exit_code = 0
 try:
     for cmd in commands:
         print(f"=== running: {{' '.join(cmd)}} ===", flush=True)
-        done = subprocess.run(cmd, cwd={REMOTE_ROOT!r}, env=env)
-        if done.returncode != 0:
-            exit_code = done.returncode
-            break
+{run_block}
 finally:
 {pack_snippet}
-if exit_code != 0:
-    sys.exit(exit_code)
+{exit_block}
 """
 
 
@@ -387,17 +423,37 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     _colab_cmd(colab_config, "upload", "-s", session, str(resume_bundle), "/content/gdnn_resume.tar.gz"),
                     dry_run=args.dry_run,
                 )
-            _run_cmd(
-                _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
-                stdin_text=remote_bootstrap_script(resume_bundle is not None)
-                + "\n"
-                + remote_exec_commands_script(
-                    commands,
-                    pack_results=bool(resume_paths),
-                    include_models=args.download_models,
-                ),
-                dry_run=args.dry_run,
-            )
+            t_exec = time.monotonic()
+            try:
+                _run_cmd(
+                    _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
+                    stdin_text=remote_bootstrap_script(resume_bundle is not None)
+                    + "\n"
+                    + remote_exec_commands_script(
+                        commands,
+                        pack_results=bool(resume_paths),
+                        include_models=args.download_models,
+                        stream_to_stdout=False,
+                    ),
+                    dry_run=args.dry_run,
+                )
+            except SystemExit as ssh_exc:
+                # If colab ssh failed immediately (e.g. HTTP 403 on runtime proxy), fall back to colab exec.
+                if args.dry_run or (time.monotonic() - t_exec) > 30:
+                    raise
+                print(f"colab ssh failed immediately ({ssh_exc}); falling back to colab exec...", flush=True)
+                _run_cmd(
+                    _colab_cmd(colab_config, "exec", "-s", session, "--timeout", str(args.exec_timeout)),
+                    stdin_text=remote_bootstrap_script(resume_bundle is not None)
+                    + "\n"
+                    + remote_exec_commands_script(
+                        commands,
+                        pack_results=bool(resume_paths),
+                        include_models=args.download_models,
+                        stream_to_stdout=True,
+                    ),
+                    dry_run=args.dry_run,
+                )
         finally:
             if resume_paths:
                 try:
