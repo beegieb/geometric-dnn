@@ -344,6 +344,52 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
             cmd += ["--sync-dir", args.sync_dir]
         return [cmd], [results_root / "fraction" / t for t in args.tasks.split(",")]
 
+    if args.command == "tinystories":
+        cmd = [
+            "python3",
+            "-m",
+            "gdnn.experiments.tinystories_clifford",
+            "--arms",
+            args.arms,
+            "--n",
+            str(args.n),
+            "--d-model",
+            str(args.d_model),
+            "--layers",
+            str(args.layers),
+            "--attn-heads",
+            str(args.attn_heads),
+            "--context-len",
+            str(args.context_len),
+            "--vocab-size",
+            str(args.vocab_size),
+            "--train-mb",
+            str(args.train_mb),
+            "--val-mb",
+            str(args.val_mb),
+            "--steps",
+            str(args.steps),
+            "--batch-size",
+            str(args.batch_size),
+            "--lr",
+            str(args.lr),
+            "--wd",
+            str(args.wd),
+            "--eval-every",
+            str(args.eval_every),
+            "--seeds",
+            args.seeds,
+            "--device",
+            "cuda",
+            "--out-dir",
+            f"{REMOTE_ROOT}/results/{args.name}",
+        ]
+        if args.specs:
+            cmd += ["--specs", args.specs]
+        if args.compile:
+            cmd.append("--compile")
+        return [cmd], [results_root / args.name]
+
     raise ValueError(f"unknown command {args.command!r}")
 
 
@@ -584,6 +630,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_frac.add_argument("--shards", type=int, default=1, help="parallel Colab VMs to fan tasks across (default: 1)")
     p_frac.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True, help="use torch.compile (default: on)")
     p_frac.add_argument("--sync-dir", help="optional remote path to mirror outputs (e.g. Drive path)")
+
+    p_ts = sub.add_parser("tinystories", parents=[common], help="run Phase 2B TinyStories Nano-LM sweep on Colab")
+    p_ts.add_argument("--name", default="phase2_tinystories")
+    p_ts.add_argument("--arms", default="dense-gelu,dense-swiglu,dense-geoglu,dense-sandwich,scrambled-geoglu")
+    p_ts.add_argument("--specs", default=None, help="Optional arm@p:q specs for multi-signature sweeps")
+    p_ts.add_argument("--n", type=int, default=3)
+    p_ts.add_argument("--d-model", type=int, default=192)
+    p_ts.add_argument("--layers", type=int, default=6)
+    p_ts.add_argument("--attn-heads", type=int, default=6)
+    p_ts.add_argument("--context-len", type=int, default=256)
+    p_ts.add_argument("--vocab-size", type=int, default=2048)
+    p_ts.add_argument("--train-mb", type=int, default=50)
+    p_ts.add_argument("--val-mb", type=int, default=4)
+    p_ts.add_argument("--steps", type=int, default=3000)
+    p_ts.add_argument("--batch-size", type=int, default=64)
+    p_ts.add_argument("--lr", type=float, default=1e-3)
+    p_ts.add_argument("--wd", type=float, default=0.1)
+    p_ts.add_argument("--eval-every", type=int, default=250)
+    p_ts.add_argument("--seeds", default="1,2")
+    p_ts.add_argument("--compile", action="store_true")
 
     return parser
 

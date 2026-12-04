@@ -15,21 +15,25 @@ import numpy as np
 import torch
 from torch import Tensor, nn
 
-from .blades import popcount, reorder_sign
+from .blades import metric_sign, neg_mask_for, popcount, reorder_sign
 from .pauli import euclidean_rep
 
 
 class CayleyKernel(nn.Module):
     MAX_N = 8
 
-    def __init__(self, n: int):
+    def __init__(self, n: int, q: int = 0):
         super().__init__()
         if n < 0 or n > self.MAX_N:
             raise ValueError(f"the dense Cayley tensor requires 0 <= n <= {self.MAX_N}")
+        if q < 0 or q > n:
+            raise ValueError(f"q must satisfy 0 <= q <= n, got q={q}, n={n}")
+        self.p = n - q
+        self.q = q
         dim = 1 << n
         i, j = np.meshgrid(np.arange(dim), np.arange(dim), indexing="ij")
         table = np.zeros((dim, dim, dim), dtype=np.float32)
-        table[i, j, i ^ j] = reorder_sign(i, j)
+        table[i, j, i ^ j] = metric_sign(i, j, neg_mask_for(self.p, q))
         self.register_buffer("table", torch.from_numpy(table), persistent=False)
 
     def product(self, a: Tensor, b: Tensor) -> Tensor:
@@ -39,14 +43,18 @@ class CayleyKernel(nn.Module):
 class RegularKernel(nn.Module):
     MAX_N = 12
 
-    def __init__(self, n: int):
+    def __init__(self, n: int, q: int = 0):
         super().__init__()
         if n < 0 or n > self.MAX_N:
             raise ValueError(f"left-multiplication tables require 0 <= n <= {self.MAX_N}")
+        if q < 0 or q > n:
+            raise ValueError(f"q must satisfy 0 <= q <= n, got q={q}, n={n}")
+        self.p = n - q
+        self.q = q
         self.dim = dim = 1 << n
         k = np.arange(dim)
         xor = k[:, None] ^ k[None, :]
-        sign = reorder_sign(xor, k[None, :]).astype(np.float32)  # e_{k^j} e_j = sign[k, j] e_k
+        sign = metric_sign(xor, k[None, :], neg_mask_for(self.p, q)).astype(np.float32)
         self.register_buffer("xor", torch.from_numpy(xor.reshape(-1)), persistent=False)
         self.register_buffer("sign", torch.from_numpy(sign), persistent=False)
 
@@ -57,6 +65,68 @@ class RegularKernel(nn.Module):
 
     def product(self, a: Tensor, b: Tensor) -> Tensor:
         return (self.left_matrix(a) @ b.unsqueeze(-1)).squeeze(-1)
+
+
+class RealM4Kernel(nn.Module):
+    """Exact zero-redundancy ``M_4(R)`` matrix kernel for ``Cl(3, 1)`` and ``Cl(2, 2)``.
+
+    Uses an orthogonal 16 x 16 change of basis from bitmask blades to flattened 4 x 4 real matrices
+    so geometric products compile down to batched 4 x 4 real matmuls (4x fewer FLOPs than RegularKernel).
+    """
+
+    def __init__(self, p: int, q: int):
+        super().__init__()
+        if (p, q) not in ((3, 1), (2, 2)):
+            raise ValueError(f"RealM4Kernel supports (3, 1) and (2, 2), got ({p}, {q})")
+        self.p = p
+        self.q = q
+        self.n = 4
+        self.dim = 16
+
+        # 2x2 real Pauli basis: I, X (sq +1), Z (sq +1), J = XZ (sq -1)
+        I2 = np.eye(2, dtype=np.float32)
+        X2 = np.array([[0, 1], [1, 0]], dtype=np.float32)
+        Z2 = np.array([[1, 0], [0, -1]], dtype=np.float32)
+        J2 = X2 @ Z2  # [[0, -1], [1, 0]], J^2 = -I
+
+        if (p, q) == (3, 1):
+            gens = [
+                np.kron(X2, I2),  # e1^2 = +1
+                np.kron(Z2, X2),  # e2^2 = +1
+                np.kron(Z2, Z2),  # e3^2 = +1
+                np.kron(J2, I2),  # e4^2 = -1
+            ]
+        else:  # (2, 2)
+            gens = [
+                np.kron(X2, I2),  # e1^2 = +1
+                np.kron(Z2, X2),  # e2^2 = +1
+                np.kron(J2, I2),  # e3^2 = -1
+                np.kron(Z2, J2),  # e4^2 = -1
+            ]
+
+        # Build the 16 basis-blade matrices in bitmask ascending order.
+        mats = np.empty((16, 4, 4), dtype=np.float32)
+        mats[0] = np.eye(4, dtype=np.float32)
+        for bit in range(4):
+            lo = 1 << bit
+            for prev in range(lo):
+                mats[lo | prev] = mats[prev] @ gens[bit]
+
+        # Flat orthogonal basis rows: to_mat_w[blade, flat_entry]; inverse is (1/4) * to_mat_w.T
+        # because Tr(M_A^T M_B) = 4 * delta_{A, B} for every signed permutation basis matrix!
+        to_w = mats.reshape(16, 16)
+        from_w = to_w.T / 4.0
+        self.register_buffer("to_w", torch.from_numpy(to_w), persistent=False)
+        self.register_buffer("from_w", torch.from_numpy(from_w), persistent=False)
+
+    def to_matrix(self, a: Tensor) -> Tensor:
+        return (a @ self.to_w.to(a.dtype)).unflatten(-1, (4, 4))
+
+    def from_matrix(self, m: Tensor) -> Tensor:
+        return m.flatten(-2) @ self.from_w.to(m.dtype)
+
+    def product(self, a: Tensor, b: Tensor) -> Tensor:
+        return self.from_matrix(self.to_matrix(a) @ self.to_matrix(b))
 
 
 class MatrixKernel(nn.Module):

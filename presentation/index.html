@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geometric-dnn — Clifford Algebra Inductive Bias in Neural Networks</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="scroll-progress" class="scroll-progress"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#thesis" class="brand">
+        <span class="brand-mark">Cl</span>
+        <span>geometric-dnn</span>
+        <span class="brand-sub">Research Presentation</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Presentation sections">
+        <a class="nav-link active" href="#thesis">01 Hypothesis</a>
+        <a class="nav-link" href="#algebra">02 Algebra</a>
+        <a class="nav-link" href="#architecture">03 Architecture</a>
+        <a class="nav-link" href="#exp1">04 Exp 1</a>
+        <a class="nav-link" href="#exp1b">05 Exp 1b</a>
+        <a class="nav-link" href="#phases">06 Phases 1–3</a>
+        <a class="nav-link" href="#synthesis">07 Synthesis</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="open-data-modal" class="btn btn-sm" title="Inspect ingested dataset or refresh from results/">
+          <span class="status-dot"></span>
+          <span id="data-status-label">Loading data…</span>
+        </button>
+        <button id="deck-mode-btn" class="btn btn-sm" title="Toggle slide deck navigation (Shortcut: P)">Deck Mode (P)</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ====================================================================
+         SECTION 1: HERO & CORE HYPOTHESIS
+         ==================================================================== -->
+    <section id="thesis" class="slide-section hero-section">
+      <div class="hero-grid">
+        <div>
+          <div class="section-eyebrow">01 · Core Research Hypothesis</div>
+          <h1>Giving Hidden Vectors an <em>Associative</em> Algebra</h1>
+          <p class="hero-thesis">
+            Standard neural networks treat an <code>N</code>-dimensional hidden state as a flat list of
+            independent coordinates processed by elementwise nonlinearities like <code>ReLU(h)</code> or <code>h²</code>.
+            What happens if instead we reinterpret that exact same <code>N = 2ⁿ</code> vector as a
+            <strong>multivector in the Euclidean Clifford algebra Cl(n, 0)</strong> and let it interact with itself via the
+            <strong>geometric product</strong>?
+          </p>
+
+          <div class="hypothesis-callout">
+            <div class="label">Central Hypothesis</div>
+            <p>
+              Replacing elementwise nonlinearities with the parameter-free geometric product
+              <code style="white-space:nowrap;">h ↦ h · h</code> equips a neural network with a native <strong>associative, non-commutative
+              matrix-multiplication inductive bias</strong> at zero extra parameter cost—dramatically improving
+              sample efficiency and convergence speed on algebraic tasks whose irreducible representations
+              are multi-dimensional matrices.
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-canvas-wrap">
+          <canvas id="hero-canvas" aria-label="Interactive visualization of Cl(8,0) isomorphic to 16x16 real matrices"></canvas>
+          <div class="canvas-caption">
+            <span id="hero-cell-readout">(X·X)[0,0] = Σₖ X[0,k] X[k,0]</span>
+            <span>Hover matrix to trace</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="hero-kpi-strip" class="kpi-strip"></div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 2: MATHEMATICAL INTUITION — CLIFFORD ALGEBRA & MATRIX KERNEL
+         ==================================================================== -->
+    <section id="algebra" class="slide-section reveal">
+      <div class="section-eyebrow">02 · Mathematical Intuition &amp; Computational Engine</div>
+      <h2>From 2ⁿ Multivectors to Fast <em>O(N<sup>3/2</sup>)</em> Matrix Multiplication</h2>
+      <p class="lead">
+        A naive geometric product in <code>Cl(n, 0)</code> contracts a dense <code>2ⁿ × 2ⁿ × 2ⁿ</code> Cayley tensor
+        (<code>O(8ⁿ)</code> work—already 16.7M ops at <code>n=8</code>). By exploiting <strong>Bott periodicity</strong>
+        and a <strong>Pauli-string / Walsh-Hadamard isomorphism</strong>, we compute exact geometric products
+        as dense BLAS matrix multiplications in <code>O(8ⁿ/²)</code>.
+      </p>
+
+      <!-- Row 1: Interactive Blade Playground + Grade Pyramid -->
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Interactive Blade Product &amp; Reordering Sign</h3>
+              <p class="card-subtitle">Mirrors <code>src/gdnn/blades.py</code> — click generators to watch anticommutation &amp; cancellation</p>
+            </div>
+            <button id="blade-replay-btn" class="btn btn-sm">↺ Replay</button>
+          </div>
+
+          <div class="blade-controls">
+            <div class="blade-picker">
+              <span class="blade-picker-label">A:</span>
+              <div id="blade-a-chips" style="display:flex;gap:4px;"></div>
+            </div>
+            <div class="blade-picker">
+              <span class="blade-picker-label">B:</span>
+              <div id="blade-b-chips" style="display:flex;gap:4px;"></div>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button class="btn btn-sm" data-blade-preset="0101,0110">e₁e₃ · e₂e₃</button>
+              <button class="btn btn-sm" data-blade-preset="0011,0011">(e₁e₂)² = −1</button>
+              <button class="btn btn-sm" data-blade-preset="1010,0101">e₂e₄ · e₁e₃</button>
+            </div>
+          </div>
+
+          <canvas id="blade-playground-canvas" class="playground-canvas"></canvas>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-top:0.8rem;">
+            <div id="blade-result-formula" class="mono" style="font-size:0.95rem;font-weight:700;"></div>
+            <div id="blade-bitmask-formula" class="mono" style="font-size:0.74rem;color:var(--muted);"></div>
+          </div>
+          <p style="font-size:0.82rem;margin:0.65rem 0 0;color:var(--muted);">
+            Every basis blade is a bitmask: generators satisfy <code>eᵢ² = +1</code> and <code>eᵢeⱼ = −eⱼeᵢ</code> (<code>i ≠ j</code>).
+            Sorting factors produces <code>eₐ e_b = s(a,b) e_{a⊕b}</code>, where the sign counts inversions via <code>popcount(suffix_parity(a) &amp; b)</code>.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Cl(8, 0) Grade Decomposition (256 Dimensions)</h3>
+              <p class="card-subtitle">Pascal’s triangle <code>C(8, k)</code> blades vs. actual trained <code>gsquare</code> embedding energy</p>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <svg id="grade-pyramid-svg" aria-label="Grade energy distribution in Cl(8,0)"></svg>
+          </div>
+
+          <p style="font-size:0.83rem;margin:0.75rem 0 0;">
+            In our primary experiments (<code>n = 8</code>, width <code>256</code>), a hidden vector spans all 9 grades—from
+            1 scalar and 8 vectors through 70 four-vectors up to 1 pseudoscalar. Strikingly, trained
+            <code>gsquare</code> models match the <code>C(8,k)/256</code> prior almost identically: they utilize the
+            <strong>entire matrix algebra</strong> rather than collapsing onto pure vectors or rotors.
+          </p>
+        </div>
+      </div>
+
+      <!-- Row 2: Pauli / Bott Periodicity Isomorphism & Kernel Scaling -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Pauli Isomorphism &amp; Bott Periodicity</h3>
+              <p class="card-subtitle">How <code>MatrixKernel</code> maps blades to hardware-friendly GEMMs (<code>pauli.py</code>, <code>kernels.py</code>)</p>
+            </div>
+          </div>
+
+          <div class="math-block">
+            <span class="math-accent">Cl(n, 0) ≅ M<sub>d</sub>(ℝ)</span> &nbsp;for&nbsp; n ≡ 0, 2 (mod 8), &nbsp;d = 2<sup>n/2</sup><br/>
+            <span style="color:#94a3b8;">n = 8  ⇒  256 blades ≅ 16×16 real matrices (0 wasted entries)</span><br/>
+            <span style="color:#94a3b8;">n = 10 ⇒ 1024 blades ≅ 32×32 real matrices (0 wasted entries)</span>
+          </div>
+
+          <div class="stack" style="gap:0.65rem;margin-top:0.85rem;">
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong style="color:var(--cyan);">1. Basis-to-Pauli Mapping:</strong>
+              Every basis blade maps to a signed Pauli string <code>iᵗ Xˣ Zᶻ</code>. Its entries live along the XOR-diagonal
+              <code>r ⊕ c = x</code> with values <code>(−1)<sup>popcount(z &amp; c)</sup></code>—which is exactly a
+              <strong>Walsh-Hadamard Transform</strong> over <code>z</code>.
+            </div>
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong style="color:var(--violet);">2. Zero-Overhead Matrix Multiply:</strong>
+              Once converted via one orthogonal WHT + fixed gather (<code>to_matrix</code>), the full geometric product
+              <code>a · b</code> reduces to a single batched <code>d × d</code> matrix multiplication <code>A @ B</code>—saturating GPU Tensor Cores.
+            </div>
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong style="color:var(--amber);">3. Exact Real Parametrization:</strong>
+              Restricting to <code>n = 8</code> (<code>M₁₆(ℝ)</code>) and <code>n = 10</code> (<code>M₃₂(ℝ)</code>) guarantees a bijection:
+              <em>every</em> real matrix is a valid multivector, enabling clean controls like <code>scrambled</code> and future <code>TwoSided</code> layers.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Kernel Asymptotic Scaling</h3>
+              <p class="card-subtitle">FLOPs per geometric product across our 3 interchangeable kernels</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="complexity-svg" aria-label="Kernel complexity scaling comparison"></svg>
+          </div>
+          <p style="font-size:0.82rem;margin:0.7rem 0 0;color:var(--muted);">
+            At width <code>N = 1024</code> (<code>n = 10</code>), <code>MatrixKernel</code> needs only
+            <code>32³ = 32,768</code> multiply-adds—<strong>32× cheaper</strong> than a dense <code>1024×1024</code> layer or
+            <code>RegularKernel</code> (1.05M ops), and <strong>32,768× cheaper</strong> than the textbook Cayley tensor.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 3: MODEL ARCHITECTURE & CONTROLLED ARMS
+         ==================================================================== -->
+    <section id="architecture" class="slide-section reveal">
+      <div class="section-eyebrow">03 · Model Architecture &amp; Experimental Controls</div>
+      <h2>One Shared Architecture. <em>One Swapped Block.</em></h2>
+      <p class="lead">
+        To isolate the effect of the algebraic product cleanly, every model in our benchmark shares the
+        exact same embeddings, hidden width (<code>256 = dim Cl(8,0)</code>), linear readout, and optimizer.
+        <strong>Only the hidden interaction block changes</strong>—and across all 4 primary arms, the block has
+        <strong>zero learnable parameters</strong>.
+      </p>
+
+      <div class="card" style="margin-bottom:1.35rem;">
+        <div class="card-header">
+          <div>
+            <h3>Interactive Architecture Inspector</h3>
+            <p class="card-subtitle">Click any model arm below to animate the live computation inside <code>block(Eₐ[a] + E_b[b])</code></p>
+          </div>
+          <span class="pill" style="background:rgba(34,211,238,0.12);color:var(--cyan);">logits = U · block(Eₐ[a] + E_b[b])</span>
+        </div>
+
+        <div id="arch-arm-cards" class="arm-cards"></div>
+
+        <div class="arch-stage">
+          <canvas id="arch-canvas" class="arch-canvas" aria-label="Animated neural network architecture dataflow"></canvas>
+        </div>
+
+        <div id="arch-arm-detail" class="card-subtle" style="margin-top:1rem;font-size:0.9rem;line-height:1.6;"></div>
+      </div>
+
+      <!-- Why the Scrambled Control & Rigorous Protocol Matter -->
+      <div class="grid-3">
+        <div class="card-subtle">
+          <div class="section-eyebrow" style="margin-bottom:0.45rem;">Why <code>scrambled</code> Is Crucial</div>
+          <h3>Separating Algebra from Mixing</h3>
+          <p style="font-size:0.86rem;margin:0;">
+            <code>gsquare</code> mixes 16 coordinates per output while <code>square</code> mixes 1. Could
+            <code>gsquare</code> win merely because it has denser quadratic cross-terms?
+            <strong><code>scrambled</code> answers this directly:</strong> it keeps the exact same <code>16³ = 4,096</code>
+            bilinear sparsity graph and variance scaling, but flips a fixed random sign <code>sᵢⱼₖ ∈ {±1}</code> on each term,
+            <em>destroying associativity</em>.
+          </p>
+        </div>
+
+        <div class="card-subtle">
+          <div class="section-eyebrow" style="margin-bottom:0.45rem;">Experimental Rigor</div>
+          <h3>Zero Leakage &amp; Symmetric Grids</h3>
+          <p style="font-size:0.86rem;margin:0;">
+            Early stopping monitors <strong>validation accuracy only</strong> (holding <code>≥ 99%</code> for 10 consecutive
+            evaluations = 500 steps). Every seed independently varies model initialization, train/val/test split, and
+            random signs. All arms share the exact same symmetric <code>4 × 4</code> grid
+            (<code>lr ∈ {0.01, 0.03, 0.1, 0.3}</code>, <code>wd ∈ {0.1, 0.3, 1, 3}</code>), and only fresh seeds (4–10) are reported.
+          </p>
+        </div>
+
+        <div class="card-subtle">
+          <div class="section-eyebrow" style="margin-bottom:0.45rem;">Ready in Codebase (Next Wave)</div>
+          <h3>Extended &amp; Parameterized Arms</h3>
+          <p style="font-size:0.86rem;margin:0;">
+            Beyond the 4 parameter-free arms, <code>modadd.py</code> already implements
+            <code>xor-scrambled</code> (blade-basis sign scramble), <code>graded-R-grade/random</code>
+            (learnable per-grade weights around <code>gsquare</code>), and parameterized <code>twosided-K</code>
+            (<code>Σ aₖ x bₖ</code>), <code>lowrank-R</code>, and <code>dense</code> blocks—all auto-ingested into this page as results land.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 4: EXPERIMENT 1 — GROKKING & MECHANISTIC ANALYSIS
+         ==================================================================== -->
+    <section id="exp1" class="slide-section reveal">
+      <div class="section-eyebrow">04 · Experiment 1 — Grokking Dynamics &amp; Mechanistic Interpretability</div>
+      <h2>Commutative Addition vs. Non-Abelian <em>S₅</em> Permutations</h2>
+      <p class="lead">
+        Experiment 1 trains all 4 arms using a 3-stage selection protocol (grid on seed 0 → top-3 on seeds 1–3 → winner on 7 fresh seeds 4–10)
+        and saves checkpoints to dissect <strong>how</strong> the converged models solve modular addition (<code>ℤ₁₁₃</code>, 30% train)
+        versus non-Abelian permutation composition (<code>S₅</code>, 40% train).
+      </p>
+
+      <!-- Task Switcher & Interactive Grokking Curve Explorer -->
+      <div class="card" style="margin-bottom:1.35rem;">
+        <div class="card-header">
+          <div>
+            <h3>Fresh-Seed Grokking Trajectories</h3>
+            <p class="card-subtitle">Solid = median across 7 fresh seeds · translucent = individual seeds · click legend to isolate arms</p>
+          </div>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+            <div id="exp1-task-tabs" class="segmented"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.75rem;">
+          <div id="exp1-legend" class="chart-legend"></div>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+            <div class="segmented">
+              <button class="seg-btn active" data-exp1-metric="test">Test Acc</button>
+              <button class="seg-btn" data-exp1-metric="gap">Train vs Test Gap</button>
+              <button class="seg-btn" data-exp1-metric="val">Val Acc</button>
+              <button class="seg-btn" data-exp1-metric="loss">Loss (log)</button>
+            </div>
+            <button id="exp1-seeds-toggle" class="btn btn-sm active">7 Seeds</button>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <svg id="exp1-grokking-svg" aria-label="Experiment 1 grokking curves"></svg>
+        </div>
+
+        <div class="playback-bar">
+          <button id="exp1-play-btn" class="btn btn-primary btn-sm">▶ Animate Grokking</button>
+          <input id="exp1-step-slider" class="step-slider" type="range" min="50" max="2000" step="50" value="2000" />
+          <span id="exp1-step-readout" class="step-readout">Step: All</span>
+        </div>
+
+        <!-- Performance summary table -->
+        <div class="table-wrap" style="margin-top:1.1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Arm (0 block params)</th>
+                <th class="num">Selected lr, wd</th>
+                <th class="num">Step 99% Held: median (min–max)</th>
+                <th class="num">Seeds Holding</th>
+                <th class="num">Mean Final Test Acc</th>
+              </tr>
+            </thead>
+            <tbody id="exp1-perf-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mechanistic Deep-Dive Row -->
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 id="exp1-repr-title">Learned Representation Spectrum</h3>
+              <p id="exp1-repr-sub" class="card-subtitle"></p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="exp1-repr-svg" aria-label="Representation energy breakdown"></svg>
+          </div>
+          <p id="exp1-repr-note" style="font-size:0.84rem;margin:0.8rem 0 0;"></p>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-header" style="margin-bottom:0.75rem;">
+              <div>
+                <h3>Block Output Similarity (Linear CKA)</h3>
+                <p class="card-subtitle">Diagonal = consistency across seeds · off-diagonal = cross-arm similarity</p>
+              </div>
+            </div>
+            <div id="exp1-cka-wrap" class="table-wrap"></div>
+            <p id="exp1-cka-note" style="font-size:0.81rem;margin:0.7rem 0 0;color:var(--muted);"></p>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="margin-bottom:0.75rem;">
+              <div>
+                <h3>Inside <code>gsquare</code>: Cross-Terms &amp; Matrix Rank</h3>
+                <p class="card-subtitle">How trained tokens exploit <code>(Xₐ + X_b)² = Xₐ² + X_b² + (XₐX_b + X_bXₐ)</code></p>
+              </div>
+            </div>
+            <div id="exp1-gsquare-mech"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 5: EXPERIMENT 1B — 8-GROUP SAMPLE EFFICIENCY FRONTIER
+         ==================================================================== -->
+    <section id="exp1b" class="slide-section reveal">
+      <div class="section-eyebrow">05 · Experiment 1b — The Sample Efficiency Frontier Across 8 Finite Groups</div>
+      <h2>The <em>Non-Abelian Crossover</em> as Irrep Dimension Grows</h2>
+      <p class="lead">
+        At high training fractions, strong product models grok within a few evaluations of one another.
+        Experiment 1b shrinks the training set down across <strong>8 finite groups of nearly identical size
+        (<code>|G| = 110–121</code>)</strong>, ordered by their largest irreducible representation dimension
+        <code>d<sub>max</sub> = 1 → 10</code>, asking: <em>how little data does each block need to hold 99% test accuracy?</em>
+      </p>
+
+      <!-- HERO FRONTIER CHART -->
+      <div class="card" style="margin-bottom:1.35rem;">
+        <div class="card-header">
+          <div>
+            <h3>Minimum Training Fraction to Generalize vs. Group Complexity</h3>
+            <p class="card-subtitle">Lower is more sample-efficient · click any group column to inspect its Cayley table &amp; curves below</p>
+          </div>
+          <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
+            <div class="segmented">
+              <button class="seg-btn active" data-frontier-mode="majority">Majority (≥4/7 seeds)</button>
+              <button class="seg-btn" data-frontier-mode="unanimous">Unanimous (7/7 seeds)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="frontier-legend" class="chart-legend" style="margin-bottom:0.6rem;"></div>
+
+        <div class="chart-box">
+          <svg id="frontier-svg" aria-label="Sample efficiency frontier across 8 finite groups"></svg>
+        </div>
+
+        <!-- Complete Summary Matrix -->
+        <div style="margin-top:1.15rem;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.5rem;">
+            <span class="mono" style="font-size:0.75rem;color:var(--muted);">SUMMARY TABLE · Majority (Unanimous) minimum training fraction — mirrors <code>results/fraction/summary.md</code></span>
+          </div>
+          <div id="summary-matrix-wrap" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Associativity Speedup + Key Scientific Findings -->
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>The Associativity Advantage: Optimization Speed</h3>
+              <p class="card-subtitle">Median steps to 99% test accuracy — <code>scrambled</code> ÷ <code>gsquare</code> at tightest shared fraction</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="speed-ratio-svg" aria-label="Speedup of gsquare over scrambled across 8 groups"></svg>
+          </div>
+          <p style="font-size:0.83rem;margin:0.75rem 0 0;">
+            Even at fractions where <code>scrambled</code> still manages to generalize, breaking associativity makes
+            optimization <strong>2.2× to 10.9× slower</strong> on non-Abelian groups—for instance,
+            <strong>400 vs. 4,350 steps</strong> on <code>Aff(𝔽₁₁)</code> at 40% training data!
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Why Does the Crossover Happen at <code>d<sub>max</sub> ≥ 3</code>?</h3>
+              <p class="card-subtitle">Group representation theory explains every regime cleanly</p>
+            </div>
+          </div>
+          <div class="stack" style="gap:0.75rem;">
+            <div class="card-subtle" style="border-left:3px solid var(--violet);">
+              <strong>Abelian &amp; Dihedral Regime (<code>d<sub>max</sub> ≤ 2</code>):</strong>
+              In <code>ℤ₁₁₃</code> and <code>ℤ₁₁×ℤ₁₁</code>, every irrep is a 1D complex phase <code>e<sup>iωa</sup></code>.
+              Coordinate <code>square</code> computes <code>2 aᵢ bᵢ</code> directly without matrix overhead, reaching
+              <strong>17.5%</strong> on <code>modadd</code> and <strong>35%</strong> on <code>z11xz11</code>.
+            </div>
+            <div class="card-subtle" style="border-left:3px solid var(--rose);">
+              <strong>ReLU Collapse Threshold (<code>d<sub>max</sub> ≥ 3</code>):</strong>
+              The instant 3×3 or larger non-Abelian matrix irreps appear (<code>z37k3</code>, <code>z29k4</code>,
+              <code>z19k6</code>, <code>s5</code>, <code>f110</code>), <code>relu</code> fails completely across all
+              <strong>5/5 groups</strong> even with 50% of the group table!
+            </div>
+            <div class="card-subtle" style="border-left:3px solid var(--cyan);">
+              <strong>Clifford Dominance (<code>S₅</code> &amp; <code>Aff(𝔽₁₁)</code>):</strong>
+              For <code>Aff(𝔽₁₁)</code> (a massive 10×10 irrep), both <code>relu</code> and <code>square</code> fail at 50%.
+              <code>gsquare</code> naturally embeds the 10×10 irrep inside <code>M₁₆(ℝ)</code>, holding 7/7 seeds down to
+              <strong>35%</strong> (and <strong>25%</strong> on <code>S₅</code>), cleanly outperforming <code>scrambled</code>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE PER-GROUP DEEP DIVE -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Interactive Group Deep-Dive Explorer</h3>
+            <p class="card-subtitle">Select any of the 8 finite groups, inspect its live Cayley table, and click any training fraction column to view fresh-seed curves</p>
+          </div>
+        </div>
+
+        <div id="group-selector-strip" class="group-strip"></div>
+
+        <div class="grid-2-wide" style="align-items:start;margin-bottom:1.25rem;">
+          <div>
+            <div id="group-meta-info" style="margin-bottom:1rem;"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;flex-wrap:wrap;gap:0.5rem;">
+              <span class="mono" style="font-size:0.74rem;color:var(--muted);">CLICK ANY FRACTION COLUMN TO PLOT ITS CURVES BELOW</span>
+              <div class="segmented">
+                <button class="seg-btn active" data-heatmap-view="held">Seeds &amp; Steps</button>
+                <button class="seg-btn" data-heatmap-view="acc">Final Test Acc</button>
+                <button class="seg-btn" data-heatmap-view="hp">Chosen lr, wd</button>
+              </div>
+            </div>
+            <div id="group-heatmap-wrap" class="table-wrap"></div>
+          </div>
+
+          <div class="card-subtle cayley-box">
+            <div class="mono" style="font-size:0.74rem;color:var(--cyan);">EXACT CAYLEY TABLE (a · b)</div>
+            <canvas id="group-cayley-canvas" class="cayley-canvas"></canvas>
+            <div id="group-cayley-readout" class="cayley-readout"></div>
+          </div>
+        </div>
+
+        <!-- Per-Group Fraction Curve Panel -->
+        <div class="card-subtle">
+          <div class="card-header" style="margin-bottom:0.65rem;">
+            <div>
+              <h3 id="group-curve-title" style="font-size:1.02rem;">Fresh-Seed Training Trajectories</h3>
+              <p class="card-subtitle">Solid = median of 7 fresh seeds (seeds 4–10) · translucent = individual runs</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-frac-metric="test">Test Acc</button>
+              <button class="seg-btn" data-frac-metric="gap">Train vs Test</button>
+              <button class="seg-btn" data-frac-metric="loss">Loss (log)</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="group-curve-svg" aria-label="Selected group training fraction curves"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 6: MULTI-HEAD CLIFFORD TRANSFORMERS & SPACETIME (PHASES 1-3)
+         ==================================================================== -->
+    <section id="phases" class="slide-section reveal">
+      <div class="section-eyebrow">06 · Scaling Beyond Toy Pairs — Phases 1, 2 &amp; 3</div>
+      <h2>Multi-Head Clifford Transformers, <em>Nano-LMs</em> &amp; Spacetime <code>Cl(p, q)</code></h2>
+      <p class="lead">
+        Scaling from single-layer <code>Cl(8,0)</code> MLPs to multi-head causal Transformers
+        (<code>Cl(p, q)<sup>H</sup></code> inside iso-parameter FFN blocks) across 3D octahedral compositions
+        (<code>Oₕ</code>), non-3D permutation sequences (<code>S₅</code>), SCAN English language, and
+        3.1M-parameter TinyStories language models (<strong>490 additional runs</strong>).
+      </p>
+
+      <!-- Row 1: Phase 3A Spacetime Breakthrough + Phase 1/2A Tables -->
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Phase 3A: Indefinite Spacetime Signatures</h3>
+              <p class="card-subtitle">11 iso-parameter (~161K) Transformer arms across <code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code> vs. Euclidean &amp; Scrambled</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-phase3-task="s5_seq">S₅ Seq</button>
+              <button class="seg-btn" data-phase3-task="oh_pose">3D Oₕ Pose</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="spacetime-bar-svg" aria-label="Phase 3A spacetime signature comparison bar chart"></svg>
+          </div>
+          <p style="font-size:0.82rem;margin:0.7rem 0 0;color:var(--muted);">
+            <strong>Breakthrough on <code>S₅</code> sequences:</strong> ALL THREE indefinite 4D signatures crush
+            Euclidean <code>Cl(4,0)</code> (<code>83.7%</code>), <code>SwiGLU</code> (<code>82.0%</code>), and
+            <code>scrambled[D=16]</code> (<code>71.1%</code>)—led by Minkowski <code>Cl(3,1) ≅ M₄(ℝ)</code> at
+            <strong style="color:var(--cyan);">96.7% ± 3.7%</strong> (+25.6% over scrambled) and STA <code>Cl(1,3) ≅ M₂(ℍ)</code> at
+            <strong>93.4%</strong> (beating isomorphic Euclidean <code>Cl(4,0) ≅ M₂(ℍ)</code> by +9.7%!).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Phases 1 &amp; 2A: Multi-Head FFN Ablations</h3>
+              <p class="card-subtitle">3-seed iso-parameter sweeps: <code>GeoGLU (u·v)</code>, <code>Sandwich (ûvû̃)</code>, <code>CliffordLinear</code>, and SCAN</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-phase-table="oh_pose">Oₕ Pose</button>
+              <button class="seg-btn" data-phase-table="s5_seq">S₅ Seq</button>
+              <button class="seg-btn" data-phase-table="algebra_n">Cl(n,0)</button>
+              <button class="seg-btn" data-phase-table="scan">SCAN</button>
+            </div>
+          </div>
+          <div id="phase-table-wrap" class="table-wrap"></div>
+          <p style="font-size:0.82rem;margin:0.75rem 0 0;color:var(--muted);">
+            Multi-head <code>dense-geoglu</code> beats <code>dense-swiglu</code> on 3D <code>Oₕ</code> (<code>93.0%</code> vs. <code>86.8%</code> at N=3000),
+            peaks cleanly at <code>Cl(3,0)</code>, and matches <code>SwiGLU</code>/<code>GELU</code> on SCAN <code>simple</code> (<code>94.0%</code> exact match, <code>99.5%</code> token acc)
+            while left-only <code>CliffordLinear</code> consistently lags.
+          </p>
+        </div>
+      </div>
+
+      <!-- Row 2: TinyStories 3.1M Nano-LM Pareto + Mechanistic Reversion Probes -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Phases 2B &amp; 3B: TinyStories 3.1M Nano-LM (Colab L4)</h3>
+              <p class="card-subtitle">49.2M tokens seen, 2 seeds, <code>torch.compile + bf16</code>, zero elementwise activations in GeoGLU</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-ts-mode="pareto">Pareto (PPL vs Speed)</button>
+              <button class="seg-btn" data-ts-mode="curves">PPL vs Tokens</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="tinystories-chart-svg" aria-label="TinyStories 3.1M Nano-LM perplexity vs throughput"></svg>
+          </div>
+          <p style="font-size:0.82rem;margin:0.7rem 0 0;color:var(--muted);">
+            <strong>Quality-speed Pareto win:</strong> <code>dense-geoglu[Cl(3,0)]</code> reaches <strong>6.39±0.01 PPL</strong> at
+            <strong>467–483K tok/s</strong> (matching <code>SwiGLU</code> <code>6.40±0.08</code> at 4× tighter variance and beating <code>GELU</code> <code>6.44</code>).
+            In 16D, our zero-redundancy <code>RealM4Kernel</code> makes <code>Cl(3,1)</code> <strong>2.5× faster</strong> than <code>Cl(4,0)</code> and
+            <strong>3.1× faster</strong> than <code>scrambled[D=16]</code> (<code>6.36 PPL</code> @ <code>97K tok/s</code>).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Clifford Interpretability &amp; Reversion Probes</h3>
+              <p class="card-subtitle">What multivector FFNs actually learn inside 3D groups, SCAN, and English stories</p>
+            </div>
+          </div>
+          <div class="stack" style="gap:0.72rem;">
+            <div class="card-subtle" style="padding:0.82rem 1rem;">
+              <strong style="color:var(--cyan);">1. Reversion (<code>û v û̃</code>) Unlocks Emergent Grade Separation:</strong>
+              Plain <code>u · v</code> stays near binomial grade energies due to pseudoscalar phase mixing (<code>a + bI</code>).
+              Adding reversion collapses central <code>G0+G3</code> in <code>Cl(3,0)</code> from <code>25% → 6–8%</code> on <code>Oₕ</code>
+              (pushing reflections to <code>61.1%</code> Grade-1 vectors &amp; <code>u</code> to <code>58%</code> rotors),
+              <code>→ 14%</code> on SCAN, and <code>→ 16%</code> across Layers 1–5 of TinyStories.
+            </div>
+            <div class="card-subtle" style="padding:0.82rem 1rem;">
+              <strong style="color:var(--violet);">2. Lorentz 4-Vector Shift in <code>Cl(3,1)</code> Sandwich:</strong>
+              Across <code>S₅</code>, <code>Oₕ</code>, and all 6 TinyStories layers, <code>dense-sandwich[Cl(3,1)]</code>
+              shifts operand <code>v</code> into <strong>Grade-1 spacetime 4-vectors</strong> (<code>28.5%–33.4%</code> vs. <code>25.0%</code> random)
+              and improves TinyStories PPL over Euclidean <code>Cl(3,0)</code> sandwich (<code>6.61</code> vs. <code>6.65</code>).
+            </div>
+            <div class="card-subtle" style="padding:0.82rem 1rem;">
+              <strong style="color:var(--amber);">3. 3D Linguistic Geometry (SCAN &amp; TinyStories):</strong>
+              In SCAN, <code>left ↔ right</code> become antipodal (<code>168.6°</code>), <code>twice ↔ thrice</code> align (<code>5.6°</code>),
+              and <code>addprim_jump</code> visually exiles <code>"jump"</code> <code>123°–135°</code> into the opposite hemisphere.
+              In TinyStories <code>L1.u_static</code>, <code>dense-geoglu</code> learns sharper 3D analogies
+              (<code>boy−girl ≈ he−she</code> +0.493 mean / 0.983 max head) than <code>scrambled-geoglu</code> (+0.175).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 7: SYNTHESIS & LIVE UPDATE WORKFLOW
+         ==================================================================== -->
+    <section id="synthesis" class="slide-section reveal">
+      <div class="section-eyebrow">07 · Takeaways &amp; Complete Research Synthesis</div>
+      <h2>Where Clifford Geometry Wins—and <em>Why</em></h2>
+      <p class="lead">
+        Across <strong>9,137 total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
+        SCAN compositional English, and 3.1M-parameter TinyStories language models, a unified picture emerges.
+      </p>
+
+      <div class="insight-grid" style="margin-bottom:1.6rem;">
+        <div class="insight-box">
+          <div class="tag">Finding 01 · Algebraic &amp; Spacetime Bias</div>
+          <h4>Non-Abelian Groups &amp; Indefinite Signatures Soar</h4>
+          <p>
+            <code>gsquare</code> solves <code>8/8</code> finite groups at zero extra parameters (beating <code>scrambled</code> by 3–11× in steps),
+            and in multi-head Transformers, indefinite spacetime signatures (<code>Cl(3,1)</code> <strong>96.7%</strong>,
+            <code>Cl(1,3)</code> <strong>93.4%</strong>) crush Euclidean <code>Cl(4,0)</code> (<code>83.7%</code>) and
+            <code>scrambled[D=16]</code> (<code>71.1%</code>) on <code>S₅</code> sequences.
+          </p>
+        </div>
+
+        <div class="insight-box">
+          <div class="tag">Finding 02 · Natural Language Pareto Win</div>
+          <h4>Activation-Free GeoGLU Matches SwiGLU at 3–5× Scrambled Speed</h4>
+          <p>
+            On TinyStories (3.1M LM), 16D bilinear density drives PPL (<code>scrambled[D=16]</code> <code>6.36</code> vs.
+            <code>Cl(3,0)</code>/<code>Cl(4,0)</code>/<code>Cl(1,3)</code> <code>6.39</code>, <code>SwiGLU</code> <code>6.40</code>,
+            <code>GELU</code> <code>6.44</code>). Exact Pauli &amp; <code>RealM4Kernel</code> factorizations deliver virtually identical PPL
+            at <strong>3.1×–4.8× the throughput</strong> of unstructured bilinear layers.
+          </p>
+        </div>
+
+        <div class="insight-box">
+          <div class="tag">Finding 03 · Architectural &amp; Interpretability Rules</div>
+          <h4>Multi-Head GeoGLU Beats Left-Linear; Reversion Drives Grade Purity</h4>
+          <p>
+            Multi-head <code>u · v</code> outperforms left-only <code>CliffordLinear</code> across every benchmark and
+            <code>n ∈ {2,3,4}</code>. Meanwhile, explicit reversion (<code>û v û̃</code>) is the geometric trigger that
+            forces spontaneous grade separation—pure vectors &amp; rotors in <code>Cl(3,0)</code>, and 4-vectors in <code>Cl(3,1)</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Next Horizons + Live Auto-Update Guide -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Next Research Horizons</h3>
+              <p class="card-subtitle">High-leverage extensions building directly on Phases 1–3</p>
+            </div>
+          </div>
+          <div class="stack" style="gap:0.7rem;">
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong>1. Scaling Spacetime <code>RealM4Kernel</code> LMs (30M–125M):</strong>
+              Benchmark <code>Cl(3,1)</code> <code>GeoGLU</code> &amp; hybrid <code>Cl(3,0)</code>/<code>Cl(3,1)</code> blocks at GPT-2 small scale on multi-step algorithmic &amp; reasoning corpora.
+            </div>
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong>2. Clifford Attention &amp; RoPE-as-Rotor Unification:</strong>
+              Extend multi-head geometric products from FFNs into causal attention (Q/K Lorentz inner products &amp; rotor-conditioned value mixing).
+            </div>
+            <div class="card-subtle" style="padding:0.8rem 1rem;">
+              <strong>3. Interactive 3D Token &amp; Rotor Viewers:</strong>
+              Rebuild standalone 3D WebGL/Canvas multivector viewers any time via
+              <code>scripts/build_{phase1,scan,tinystories}_viz.py</code>.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>One-Command Live Presentation Updates</h3>
+              <p class="card-subtitle">Automatically ingests Exp 1, Exp 1b, and Phases 1–3 from <code>results/</code></p>
+            </div>
+          </div>
+          <p style="font-size:0.88rem;">
+            Every chart, KPI, frontier plot, heatmap, spacetime comparison, and TinyStories Pareto scatter on this page
+            is rendered dynamically from <code>presentation/data.js</code>. Whenever new experiments finish:
+          </p>
+          <div class="math-block" style="color:var(--cyan);font-size:0.85rem;">
+            python3 scripts/build_presentation.py
+          </div>
+          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:0.9rem;">
+            Then reload this page in your browser—all Exp 1/1b sweeps and Phases 1–3 tables &amp; charts update automatically,
+            even from markdown reports alone when raw <code>.jsonl</code> logs are git-ignored.
+          </p>
+          <button class="btn btn-primary" onclick="document.getElementById('open-data-modal').click()">
+            Inspect Data Provenance / Load Fresh JSON
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div><strong>geometric-dnn</strong> · Clifford Algebra Inductive Bias Research Presentation</div>
+    <div>Shortcuts: <code>P</code> Deck Mode · <code>←</code> / <code>→</code> Navigate Sections · Hover any chart for exact values</div>
+  </footer>
+
+  <!-- Floating Deck Navigation HUD -->
+  <div class="deck-hud" aria-label="Presentation deck controls">
+    <button id="deck-prev" class="btn btn-sm">← Prev</button>
+    <span id="deck-counter" style="min-width:46px;text-align:center;color:var(--cyan);">1 / 7</span>
+    <button id="deck-next" class="btn btn-sm">Next →</button>
+  </div>
+
+  <!-- Global Tooltip -->
+  <div id="global-tooltip" class="tooltip" role="tooltip"></div>
+
+  <!-- Data Provenance & Hot-Reload Modal -->
+  <div id="data-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.9rem;">
+        <h3 id="modal-title" style="margin:0;">Experiment Data Provenance &amp; Updates</h3>
+        <button id="close-data-modal" class="btn btn-sm">✕ Close</button>
+      </div>
+
+      <div id="modal-data-meta" class="card-subtle" style="font-family:JetBrains Mono,monospace;font-size:0.78rem;line-height:1.7;margin-bottom:1rem;"></div>
+
+      <div style="font-size:0.86rem;color:var(--text-secondary);">
+        <strong>Refresh from <code>results/</code> after new runs finish:</strong>
+      </div>
+      <div class="code-copy-box">
+        <span>python3 scripts/build_presentation.py</span>
+        <button id="copy-refresh-cmd" class="btn btn-sm">Copy</button>
+      </div>
+
+      <div style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:0.5rem;">
+        <strong>Or hot-load a <code>data.json</code> file without refreshing:</strong>
+      </div>
+      <div id="json-dropzone" class="dropzone">
+        Drop <code>presentation/data.json</code> here, or click to select a JSON bundle
+        <input id="json-file-input" type="file" accept=".json" style="display:none;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (Classic order so file:// works cleanly with zero CORS issues) -->
+  <script src="data.js"></script>
+  <script src="visuals.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
