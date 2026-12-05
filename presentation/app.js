@@ -28,6 +28,8 @@
     phase3Task: "s5_seq",
     phaseTableView: "oh_pose",
     tsChartMode: "pareto",
+    phase4AttnView: "4c_s5_seq",
+    phase4TsMode: "ppl",
 
     deckMode: false,
     currentSlideIdx: 0,
@@ -880,6 +882,34 @@
         );
       });
     });
+
+    // Phase 4A/4C Clifford Attention bar toggle
+    document.querySelectorAll("[data-p4-attn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-p4-attn]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.phase4AttnView = btn.dataset.p4Attn;
+        global.GDNN_CHARTS.renderPhase4AttnChart(
+          document.getElementById("phase4-attn-svg"),
+          DATA,
+          state.phase4AttnView
+        );
+      });
+    });
+
+    // Phase 4C TinyStories PPL vs Gate Heatmap toggle
+    document.querySelectorAll("[data-p4-ts]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-p4-ts]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.phase4TsMode = btn.dataset.p4Ts;
+        global.GDNN_CHARTS.renderPhase4TinyStoriesViz(
+          document.getElementById("phase4-ts-svg"),
+          DATA,
+          state.phase4TsMode
+        );
+      });
+    });
   }
 
   function renderPhaseTable() {
@@ -963,6 +993,16 @@
       document.getElementById("tinystories-chart-svg"),
       DATA,
       state.tsChartMode
+    );
+    global.GDNN_CHARTS.renderPhase4AttnChart(
+      document.getElementById("phase4-attn-svg"),
+      DATA,
+      state.phase4AttnView
+    );
+    global.GDNN_CHARTS.renderPhase4TinyStoriesViz(
+      document.getElementById("phase4-ts-svg"),
+      DATA,
+      state.phase4TsMode
     );
   }
 

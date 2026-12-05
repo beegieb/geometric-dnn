@@ -364,8 +364,10 @@ def probe_transformer_internals(
 
     x_tok = tokens.to(device)
     b, t = x_tok.shape
-    pos = torch.arange(t, device=device)
-    x = model.tok_emb(x_tok) + model.pos_emb(pos)
+    x = model.tok_emb(x_tok)
+    if getattr(model, "pos_emb", None) is not None:
+        pos = torch.arange(t, device=device)
+        x = x + model.pos_emb(pos)
     flat_toks = x_tok.reshape(-1)  # (B * T,)
     vocab = len(token_names)
 
@@ -398,11 +400,40 @@ def probe_transformer_internals(
 
     layers_out = []
     for layer_idx, blk in enumerate(model.blocks):
-        x = x + blk.attn(blk.norm1(x))
+        layer_entry: dict = {"layer": layer_idx, "ffn_type": type(blk.ffn).__name__}
+        norm1_x = blk.norm1(x)
+        if hasattr(blk.attn, "forward_with_intermediates"):
+            attn_out, a_inter = blk.attn.forward_with_intermediates(norm1_x)
+            q_mv, c_mv = a_inter["q"], a_inter["context"]
+            attn_comm = commutator_ratio(q_mv, c_mv, alg)
+            pair_w_a = (q_mv.pow(2).sum(-1) * c_mv.pow(2).sum(-1)).sqrt().clamp_min(1e-12)
+            w_attn_comm = (attn_comm * pair_w_a).sum() / pair_w_a.sum()
+            attn_entry: dict = {
+                "mode": getattr(blk.attn, "mode", "std"),
+                "use_rotor_pos": bool(getattr(blk.attn, "use_rotor_pos", False)),
+                "live_commutator_ratio": round(float(attn_comm.mean().item()), 4),
+                "weighted_commutator_ratio": round(float(w_attn_comm.item()), 4),
+                "q": _act_stats(q_mv),
+                "k": _act_stats(a_inter["k"]),
+                "v": _act_stats(a_inter["v"]),
+                "context": _act_stats(c_mv),
+                "composed": _act_stats(a_inter["composed"]),
+            }
+            if getattr(blk.attn, "rotor_pos", None) is not None:
+                freqs = blk.attn.rotor_pos.bivector.detach().float().norm(dim=-1).cpu().tolist()
+                attn_entry["rotor_freqs"] = [round(float(f), 4) for f in freqs]
+            if getattr(blk.attn, "res_gate", None) is not None:
+                gates = torch.sigmoid(blk.attn.res_gate.detach().float()).cpu().tolist()
+                attn_entry["res_gate_g"] = [round(float(g), 4) for g in gates]
+                attn_entry["res_gate_mean"] = round(float(sum(gates) / max(len(gates), 1)), 4)
+                attn_entry["res_gate_min"] = round(float(min(gates)), 4)
+                attn_entry["res_gate_max"] = round(float(max(gates)), 4)
+            layer_entry["attn"] = attn_entry
+            x = x + attn_out
+        else:
+            x = x + blk.attn(norm1_x)
         normed = blk.norm2(x)
         ffn = blk.ffn
-
-        layer_entry: dict = {"layer": layer_idx, "ffn_type": type(ffn).__name__}
 
         if hasattr(ffn, "prod") and hasattr(ffn, "w12"):
             # GeoGLUFFN: inspect pre-product multivectors (u, v) and their product p = prod(u, v).
@@ -485,6 +516,42 @@ def format_internal_probe_markdown(probe: dict, title: str = "Internal Clifford 
     for layer in probe["layers"]:
         li = layer["layer"]
         lines.append(f"## Layer {li} (`{layer['ffn_type']}`)")
+        if "attn" in layer:
+            ad = layer["attn"]
+            rope_tag = " + Rotor-RoPE" if ad.get("use_rotor_pos") else ""
+            lines.append(
+                f"### Layer {li} Attention (`{ad['mode']}`{rope_tag}) — "
+                f"Live `[Q, C]` commutator ratio: mean `{ad['live_commutator_ratio']:.3f}`, "
+                f"weighted `{ad['weighted_commutator_ratio']:.3f}` (random `{probe['random_commutator_baseline']:.3f}`)"
+            )
+            if "rotor_freqs" in ad:
+                fstr = ", ".join(f"{f:.3f}" for f in ad["rotor_freqs"])
+                lines.append(f"- Learned rotor bivector frequencies `||B_h||`: `[{fstr}]`")
+            if "res_gate_g" in ad:
+                gstr = ", ".join(f"{g:.3f}" for g in ad["res_gate_g"])
+                lines.append(
+                    f"- Learned blend gates `g_h = σ(γ_h)` (0=copy, 1=geo; mean=`{ad['res_gate_mean']:.3f}`, "
+                    f"range=`[{ad['res_gate_min']:.3f}, {ad['res_gate_max']:.3f}]`): `[{gstr}]`"
+                )
+            has_st_a = "spacetime" in ad.get("q", {})
+            st_hdr_a = " | TimeAxis | TimeCone | NullProx | BoostBiv" if has_st_a else ""
+            st_sep_a = " | ---: | ---: | ---: | ---:" if has_st_a else ""
+            lines.append(f"| Attn Stream | {grade_hdr} | Even | Versor Res{st_hdr_a} |")
+            lines.append(f"| :--- | {sep} | ---: | ---:{st_sep_a} |")
+            for key in ("q", "k", "v", "context", "composed"):
+                st = ad[key]
+                gcols = " | ".join(f"{x:.3f}" for x in st["grade_energy"])
+                if has_st_a and "spacetime" in st:
+                    sm = st["spacetime"]
+                    st_cols = (
+                        f" | {sm['timelike_axis_energy']:.3f} | {sm['timelike_vector_frac']:.3f} "
+                        f"| {sm['mean_null_proximity']:.3f} | {sm['boost_bivector_frac']:.3f}"
+                    )
+                else:
+                    st_cols = ""
+                lines.append(f"| `{key}` | {gcols} | {st['even_fraction']:.3f} | {st['versor_residual']:.3f}{st_cols} |")
+            lines.append("")
+
         if "live_commutator_ratio" in layer:
             lines.append(
                 f"- Live `GeoGLU` commutator ratio: mean `{layer['live_commutator_ratio']:.3f}`, "

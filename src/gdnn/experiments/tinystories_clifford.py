@@ -273,7 +273,7 @@ def load_tinystories(
 # ---------------------------------------------------------------------------
 
 class NanoLM(nn.Module):
-    """Weight-tied causal language model with interchangeable Clifford / dense FFNs."""
+    """Weight-tied causal language model with interchangeable Clifford / dense FFNs and attention."""
 
     def __init__(
         self,
@@ -287,6 +287,10 @@ class NanoLM(nn.Module):
         ffn_mult: int = 4,
         seed: int = 0,
         q: int = 0,
+        attn_mode: str | None = None,
+        attn_use_rotor_pos: bool = False,
+        attn_metric_score: bool = False,
+        drop_abs_pos: bool = False,
     ):
         super().__init__()
         dim = 1 << n
@@ -299,14 +303,19 @@ class NanoLM(nn.Module):
         self.dim = dim
         self.heads = d_model // dim
         self.context_len = context_len
+        self.attn_mode = attn_mode
+        self.attn_use_rotor_pos = attn_use_rotor_pos
 
         base_d_ff = ffn_mult * d_model
         target_ffn_params = 2 * d_model * base_d_ff + base_d_ff + d_model
 
         self.tok_emb = nn.Embedding(vocab_size, d_model)
-        self.pos_emb = nn.Embedding(context_len, d_model)
         nn.init.normal_(self.tok_emb.weight, std=0.02)
-        nn.init.normal_(self.pos_emb.weight, std=0.02)
+        if drop_abs_pos:
+            self.pos_emb: nn.Embedding | None = None
+        else:
+            self.pos_emb = nn.Embedding(context_len, d_model)
+            nn.init.normal_(self.pos_emb.weight, std=0.02)
 
         self.blocks = nn.ModuleList(
             [
@@ -318,6 +327,10 @@ class NanoLM(nn.Module):
                     target_ffn_params=target_ffn_params,
                     seed=seed + 197 * i,
                     q=q,
+                    attn_mode=attn_mode,
+                    attn_use_rotor_pos=attn_use_rotor_pos,
+                    attn_metric_score=attn_metric_score,
+                    attn_rope_base=10000.0,
                 )
                 for i in range(layers)
             ]
@@ -331,8 +344,10 @@ class NanoLM(nn.Module):
 
     def forward(self, tokens: Tensor) -> Tensor:
         _, t = tokens.shape
-        pos = torch.arange(t, device=tokens.device)
-        x = self.tok_emb(tokens) + self.pos_emb(pos)
+        x = self.tok_emb(tokens)
+        if self.pos_emb is not None:
+            pos = torch.arange(t, device=tokens.device)
+            x = x + self.pos_emb(pos)
         for blk in self.blocks:
             x = blk(x)
         return self.head(self.final_norm(x))
@@ -435,6 +450,7 @@ class LMRunResult:
     elapsed_sec: float
     curve: list[dict]
     samples: list[str]
+    attn_mode: str | None = None
 
 
 def train_lm_one(
@@ -457,6 +473,10 @@ def train_lm_one(
     use_compile: bool = False,
     return_model: bool = False,
     q: int = 0,
+    attn_mode: str | None = None,
+    attn_use_rotor_pos: bool = False,
+    attn_metric_score: bool = False,
+    drop_abs_pos: bool = False,
 ) -> LMRunResult | tuple[LMRunResult, NanoLM]:
     dev = torch.device(device or pick_device())
     torch.manual_seed(seed)
@@ -482,9 +502,18 @@ def train_lm_one(
         n=n,
         seed=seed,
         q=q,
+        attn_mode=attn_mode,
+        attn_use_rotor_pos=attn_use_rotor_pos,
+        attn_metric_score=attn_metric_score,
+        drop_abs_pos=drop_abs_pos,
     ).to(dev)
     pinfo = count_params(model)
-    train_model: nn.Module = torch.compile(model) if (use_compile and dev.type == "cuda") else model
+    if use_compile and dev.type == "cuda":
+        # Clear Dynamo cache between distinct model specs so multi-arm sweeps never hit recompile_limit.
+        torch._dynamo.reset()
+        train_model: nn.Module = torch.compile(model)
+    else:
+        train_model = model
 
     tr_stream = torch.from_numpy(corpus.train_ids.astype(np.int64)).to(dev)
     va_stream = torch.from_numpy(corpus.val_ids.astype(np.int64)).to(dev)
@@ -597,6 +626,7 @@ def train_lm_one(
         elapsed_sec=round(elapsed, 1),
         curve=curve,
         samples=samples,
+        attn_mode=attn_mode,
     )
     if return_model:
         return res, model
@@ -694,12 +724,14 @@ def format_tinystories_report(rows: list[dict], arms: list[str], corpus: TinySto
             return f"{vals[0]:{fmt}}"
         return f"{statistics.mean(vals):{fmt}}±{statistics.stdev(vals):{fmt}}"
 
+    has_attn = any(r.get("attn_mode") is not None for r in rows)
     has_spacetime = any(r.get("q", 0) > 0 for r in rows)
-    title = (
-        "# Phase 3B: TinyStories Spacetime Nano-LM Results"
-        if has_spacetime
-        else "# Phase 2B: TinyStories Nano-LM Results"
-    )
+    if has_attn:
+        title = "# Phase 4B: TinyStories Clifford Attention Nano-LM Results"
+    elif has_spacetime:
+        title = "# Phase 3B: TinyStories Spacetime Nano-LM Results"
+    else:
+        title = "# Phase 2B: TinyStories Nano-LM Results"
     lines = [
         title,
         "",
@@ -762,7 +794,7 @@ def format_tinystories_report(rows: list[dict], arms: list[str], corpus: TinySto
 
 
 def format_linguistic_probe_md(probes: dict[str, dict]) -> str:
-    lines = ["# Phase 2B: TinyStories Linguistic Clifford Probes (`Cl(3, 0)`)", ""]
+    lines = ["# TinyStories Linguistic Clifford Probes", ""]
     for arm, probe in probes.items():
         lines.append(format_internal_probe_markdown(probe, title=f"TinyStories Probe: `{arm}`"))
         # Add concise antonym angle summary from Layer 1 u/v or tok_emb
@@ -809,26 +841,41 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.specs:
-        # Parse explicit (label, arm, n, q) entries so multiple signatures can be compared in one sweep!
-        run_specs: list[tuple[str, str, int, int]] = []
+        # Parse explicit (label, ffn_arm, n, q, attn_mode, use_rotor_pos) entries.
+        # Supports both `arm@p:q` and `attn+arm@p:q` (e.g. `geo+dense-swiglu@3:1`, `geo-rope+dense-geoglu@3:1`).
+        run_specs: list[tuple[str, str, int, int, str | None, bool]] = []
         for item in args.specs.split(","):
             item = item.strip()
             if not item:
                 continue
             if "@" in item:
-                arm_part, sig_part = item.split("@", 1)
+                head_part, sig_part = item.split("@", 1)
                 p_str, q_str = sig_part.split(":", 1) if ":" in sig_part else sig_part.split("-", 1)
                 p_val, q_val = int(p_str), int(q_str)
                 n_val = p_val + q_val
-                label = f"{arm_part}[Cl({p_val},{q_val})]"
+                sig_tag = f"[Cl({p_val},{q_val})]"
             else:
-                arm_part, n_val, q_val = item, args.n, args.q
-                label = arm_part
-            run_specs.append((label, arm_part, n_val, q_val))
-    else:
-        run_specs = [(a.strip(), a.strip(), args.n, args.q) for a in args.arms.split(",") if a.strip()]
+                head_part, n_val, q_val = item, args.n, args.q
+                sig_tag = ""
 
-    labels = [lbl for lbl, _, _, _ in run_specs]
+            if "+" in head_part:
+                attn_raw, ffn_part = head_part.split("+", 1)
+                use_rope = attn_raw.endswith("-rope") or attn_raw == "rope"
+                if attn_raw == "rope":
+                    attn_mode = "std"
+                elif attn_raw.endswith("-rope"):
+                    attn_mode = attn_raw[: -len("-rope")]
+                else:
+                    attn_mode = attn_raw
+                label = f"{attn_raw}+{ffn_part}{sig_tag}"
+            else:
+                attn_mode, use_rope, ffn_part = None, False, head_part
+                label = f"{ffn_part}{sig_tag}"
+            run_specs.append((label, ffn_part, n_val, q_val, attn_mode, use_rope))
+    else:
+        run_specs = [(a.strip(), a.strip(), args.n, args.q, None, False) for a in args.arms.split(",") if a.strip()]
+
+    labels = [lbl for lbl, _, _, _, _, _ in run_specs]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -849,13 +896,17 @@ def main() -> None:
     probes: dict[str, dict] = json.loads(probe_path.read_text()) if probe_path.exists() else {}
 
     for seed in seeds:
-        for label, arm, n_val, q_val in run_specs:
+        for label, arm, n_val, q_val, attn_mode, use_rope in run_specs:
             key = (label, n_val, q_val, args.steps, seed)
             want_probe = seed == seeds[0] and label not in probes
             if key in done and not want_probe:
                 print(f"[skip] {label} seed={seed} already in {log_path}", flush=True)
                 continue
-            print(f"\n=== Training {label} (seed={seed}, Cl({n_val - q_val},{q_val}), d={args.d_model}, L={args.layers}) ===", flush=True)
+            print(
+                f"\n=== Training {label} (seed={seed}, Cl({n_val - q_val},{q_val}), attn={attn_mode}, "
+                f"rope={use_rope}, d={args.d_model}, L={args.layers}) ===",
+                flush=True,
+            )
             res, model = train_lm_one(
                 corpus=corpus,
                 arm=arm,
@@ -874,6 +925,10 @@ def main() -> None:
                 device=args.device,
                 use_compile=args.compile,
                 return_model=True,
+                attn_mode=attn_mode,
+                attn_use_rotor_pos=use_rope,
+                attn_metric_score=use_rope and q_val > 0,
+                drop_abs_pos=use_rope,
             )
             if key not in done:
                 row = asdict(res)

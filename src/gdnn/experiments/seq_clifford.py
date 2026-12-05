@@ -38,6 +38,7 @@ from torch import Tensor, nn
 
 from ..algebra import pick_device
 from ..layers import (
+    CliffordAttention,
     CliffordLinear,
     CliffordProduct,
     CliffordSandwich,
@@ -576,6 +577,11 @@ class TransformerBlock(nn.Module):
         clifford_attn: bool = False,
         seed: int = 0,
         q: int = 0,
+        attn_mode: str | None = None,
+        attn_use_rotor_pos: bool = False,
+        attn_transport_values: bool = True,
+        attn_metric_score: bool = False,
+        attn_rope_base: float = 100.0,
     ):
         super().__init__()
         dim = 1 << n
@@ -588,14 +594,28 @@ class TransformerBlock(nn.Module):
         use_cliff_attn = clifford_attn and arm.startswith("clifford")
         use_scram_attn = clifford_attn and arm == "scrambled-linear"
         self.norm1: nn.Module = GradeRMSNorm(heads, n) if use_grade_norm else RMSNorm(d_model)
-        self.attn = CausalSelfAttention(
-            d_model,
-            attn_heads,
-            clifford=use_cliff_attn,
-            n=n,
-            scrambled=use_scram_attn,
-            seed=seed,
-        )
+        if attn_mode is not None:
+            self.attn: nn.Module = CliffordAttention(
+                d_model=d_model,
+                attn_heads=attn_heads,
+                n=n,
+                q=q,
+                mode=attn_mode,
+                use_rotor_pos=attn_use_rotor_pos,
+                transport_values=attn_transport_values,
+                metric_score=attn_metric_score,
+                rope_base=attn_rope_base,
+                seed=seed,
+            )
+        else:
+            self.attn = CausalSelfAttention(
+                d_model,
+                attn_heads,
+                clifford=use_cliff_attn,
+                n=n,
+                scrambled=use_scram_attn,
+                seed=seed,
+            )
         self.norm2: nn.Module = GradeRMSNorm(heads, n) if use_grade_norm else RMSNorm(d_model)
         self.ffn, self.ffn_hidden_width = build_iso_ffn(arm, d_model, n, target_ffn_params, seed=seed, q=q)
 
@@ -606,7 +626,7 @@ class TransformerBlock(nn.Module):
 
 
 class SequenceTransformer(nn.Module):
-    """Causal Transformer whose residual stream is viewed as ``Cl(n, 0)^H``."""
+    """Causal Transformer whose residual stream is viewed as ``Cl(p, q)^H``."""
 
     def __init__(
         self,
@@ -622,6 +642,12 @@ class SequenceTransformer(nn.Module):
         clifford_attn: bool = False,
         seed: int = 0,
         q: int = 0,
+        attn_mode: str | None = None,
+        attn_use_rotor_pos: bool = False,
+        attn_transport_values: bool = True,
+        attn_metric_score: bool = False,
+        attn_rope_base: float = 100.0,
+        drop_abs_pos: bool = False,
     ):
         super().__init__()
         dim = 1 << n
@@ -633,15 +659,20 @@ class SequenceTransformer(nn.Module):
         self.q = q
         self.dim = dim
         self.heads = d_model // dim
+        self.attn_mode = attn_mode
+        self.attn_use_rotor_pos = attn_use_rotor_pos
 
         # Target FFN parameter count matches a standard d_ff = ffn_mult * d_model GELU FFN.
         base_d_ff = ffn_mult * d_model
         target_ffn_params = 2 * d_model * base_d_ff + base_d_ff + d_model
 
         self.tok_emb = nn.Embedding(vocab_size, d_model)
-        self.pos_emb = nn.Embedding(max_len, d_model)
         nn.init.normal_(self.tok_emb.weight, std=d_model**-0.5)
-        nn.init.normal_(self.pos_emb.weight, std=d_model**-0.5)
+        if drop_abs_pos:
+            self.pos_emb: nn.Embedding | None = None
+        else:
+            self.pos_emb = nn.Embedding(max_len, d_model)
+            nn.init.normal_(self.pos_emb.weight, std=d_model**-0.5)
 
         self.blocks = nn.ModuleList(
             [
@@ -654,6 +685,11 @@ class SequenceTransformer(nn.Module):
                     clifford_attn=clifford_attn,
                     seed=seed + 101 * i,
                     q=q,
+                    attn_mode=attn_mode,
+                    attn_use_rotor_pos=attn_use_rotor_pos,
+                    attn_transport_values=attn_transport_values,
+                    attn_metric_score=attn_metric_score,
+                    attn_rope_base=attn_rope_base,
                 )
                 for i in range(layers)
             ]
@@ -668,8 +704,10 @@ class SequenceTransformer(nn.Module):
     def forward(self, tokens: Tensor) -> Tensor:
         """Returns causal per-position logits of shape ``(B, T, num_classes)``."""
         b, t = tokens.shape
-        pos = torch.arange(t, device=tokens.device)
-        x = self.tok_emb(tokens) + self.pos_emb(pos)
+        x = self.tok_emb(tokens)
+        if self.pos_emb is not None:
+            pos = torch.arange(t, device=tokens.device)
+            x = x + self.pos_emb(pos)
         for blk in self.blocks:
             x = blk(x)
         x = self.final_norm(x)
@@ -753,6 +791,12 @@ def train_one(
     device: str | None = None,
     return_model: bool = False,
     q: int = 0,
+    attn_mode: str | None = None,
+    attn_use_rotor_pos: bool = False,
+    attn_transport_values: bool = True,
+    attn_metric_score: bool = False,
+    attn_rope_base: float = 100.0,
+    drop_abs_pos: bool = False,
 ) -> RunResult | tuple[RunResult, SequenceTransformer]:
     if supervise not in ("all", "final"):
         raise ValueError(f"supervise must be 'all' or 'final', got {supervise!r}")
@@ -773,6 +817,12 @@ def train_one(
         clifford_attn=clifford_attn,
         seed=seed,
         q=q,
+        attn_mode=attn_mode,
+        attn_use_rotor_pos=attn_use_rotor_pos,
+        attn_transport_values=attn_transport_values,
+        attn_metric_score=attn_metric_score,
+        attn_rope_base=attn_rope_base,
+        drop_abs_pos=drop_abs_pos,
     ).to(dev)
     pinfo = count_params(model)
 

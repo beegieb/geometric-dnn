@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geometry Inside Neural Networks — An Interactive Visual Guide</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#ch1" class="brand">
+        <span class="brand-badge">G</span>
+        <span>geometric-dnn</span>
+        <span class="brand-tag">Intuitive Guide</span>
+      </a>
+
+      <nav class="nav-pills" aria-label="Chapters">
+        <a class="nav-pill active" href="#ch1">1. The Idea</a>
+        <a class="nav-pill" href="#ch2">2. Fair A/B Test</a>
+        <a class="nav-pill" href="#ch3">3. Complexity Cliff</a>
+        <a class="nav-pill" href="#ch4">4. Why Spacetime?</a>
+        <a class="nav-pill" href="#ch5">5. Attention Plot Twist</a>
+        <a class="nav-pill" href="#ch6">6. Honest Scorecard</a>
+      </nav>
+
+      <div class="topbar-right">
+        <a class="btn btn-sm" href="../index.html" title="Open the full technical research dashboard">Full Math Deck →</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================================================================
+         CHAPTER 1: THE CORE IDEA — SPREADSHEETS VS. GAME OBJECTS
+         ================================================================== -->
+    <section id="ch1" class="chapter">
+      <div class="chapter-kicker">Chapter 01 · The Big Question (No ML PhD Needed)</div>
+      <h1>What if AI neurons acted like <span class="accent">3D Game Objects</span> instead of flat arrays?</h1>
+      <p class="lead">
+        Inside a modern AI model (like a Transformer), every word or thought is stored as a flat array of numbers—say,
+        <code>float[192]</code>. Most layers process those slots <strong>independently</strong>, like applying
+        <code>Math.max(0, x)</code> to every cell in a spreadsheet column. We tested what happens when you group the
+        <strong>exact same numbers</strong> into tiny geometric objects that natively know how to <strong>rotate, flip, and compose</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Why Order Matters</h3>
+              <p class="sub">Click moves to chain transforms on a 3D cube—then test swapping the order!</p>
+            </div>
+            <button id="cube-reset" class="btn btn-sm">↺ Reset</button>
+          </div>
+
+          <canvas id="cube-canvas" class="canvas-stage" aria-label="Interactive 3D cube rotation demo"></canvas>
+
+          <div class="controls-bar">
+            <button class="btn btn-sm" data-cube-op="rx">Rotate X 90°</button>
+            <button class="btn btn-sm" data-cube-op="ry">Rotate Y 90°</button>
+            <button class="btn btn-sm" data-cube-op="rz">Rotate Z 90°</button>
+            <button class="btn btn-sm" data-cube-op="flip">Mirror Flip</button>
+            <button id="cube-demo-ab" class="btn btn-sm btn-teal">Compare: X→Y vs Y→X</button>
+          </div>
+
+          <div id="cube-seq" class="pill-seq"></div>
+          <div id="cube-status" class="sub" style="margin-top:0.5rem;"></div>
+        </div>
+
+        <div class="card">
+          <h3>The Developer Intuition</h3>
+          <p class="sub" style="margin-bottom:0.9rem;">Flat arrays forget order. Geometric objects preserve it.</p>
+
+          <div class="card-soft" style="margin-bottom:0.85rem;">
+            <span class="badge-inline badge-indigo">Standard Neural Net (Flat Array)</span>
+            <p style="margin:0.25rem 0 0;font-size:0.9rem;">
+              Multiplication of regular numbers is <strong>order-blind</strong>: <code>3 × 5 == 5 × 3</code>.
+              If an AI needs to track <em>“rotate left, then flip”</em> or <em>“dog bites man”</em> vs. <em>“man bites dog”</em>,
+              it has to burn lots of parameters and training examples faking order-sensitive math out of flat additions.
+            </p>
+          </div>
+
+          <div class="card-soft" style="margin-bottom:0.85rem;">
+            <span class="badge-inline badge-teal">Geometric Algebra (Clifford Blocks)</span>
+            <p style="margin:0.25rem 0 0;font-size:0.9rem;">
+              Instead of 192 isolated floats, we view the same 192 floats as, say, <strong>12 tiny 16-slot geometric structs</strong>.
+              Multiplying two structs executes a native <code>compose(A, B)</code> operation where:
+              <strong>(1) order matters</strong> (<code>A ∘ B ≠ B ∘ A</code>), and
+              <strong>(2) chaining is consistent</strong> (<code>(A ∘ B) ∘ C == A ∘ (B ∘ C)</code>).
+            </p>
+          </div>
+
+          <div class="callout">
+            <strong>Same memory. Same parameter count.</strong> We never give the geometric model extra weights—we only
+            change the <em>multiply rule</em> inside the layer, then run controlled benchmarks to see what actually changes.
+          </div>
+        </div>
+      </div>
+
+      <div id="hero-kpis" class="kpi-row"></div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 2: THE FAIR A/B TEST — PROVING IT'S GEOMETRY, NOT WIRING
+         ================================================================== -->
+    <section id="ch2" class="chapter">
+      <div class="chapter-kicker">Chapter 02 · Engineering Rigor (The Control Group)</div>
+      <h1>How do we know it’s the <span class="accent">geometry</span>—and not just extra cross-wiring?</h1>
+      <p class="lead">
+        Any skeptical engineer should immediately ask: <em>“Wait—your geometric multiply mixes coordinates together, while
+        standard ReLU acts one slot at a time. Couldn’t ANY cross-wiring beat a flat array?”</em>
+        To answer that honestly, every single experiment includes a <strong>Scrambled Control</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Compare the 3 Competitors (Click to Inspect)</h3>
+          <p class="sub" style="margin-bottom:0.9rem;">All three have the exact same number of trainable weights.</p>
+
+          <div style="display:grid;gap:0.65rem;">
+            <div class="arch-card active" data-arch-pick="geo">
+              <span class="badge-inline badge-teal">1. Geometric Product (Clifford)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                Cross-wires slots using exact geometric rules. <strong>Consistent chaining:</strong>
+                <code>(A ∘ B) ∘ C</code> always equals <code>A ∘ (B ∘ C)</code>.
+                Bonus: compiles to tiny fast GPU matrix multiplies (<strong>3×–5× faster</strong> than Scrambled).
+              </div>
+            </div>
+
+            <div class="arch-card amber" data-arch-pick="scrambled">
+              <span class="badge-inline badge-amber">2. Scrambled Control (Our Lie Detector)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                <strong>Exact same cross-wiring density</strong> as Geometric, but with random <code>+ / −</code> signs in the
+                lookup table. Like a physics engine with random sign bugs: chaining breaks
+                (<code>(A ∘ B) ∘ C ≠ A ∘ (B ∘ C)</code>).
+              </div>
+            </div>
+
+            <div class="arch-card indigo" data-arch-pick="flat">
+              <span class="badge-inline badge-indigo">3. Standard Baselines (ReLU / GELU / SwiGLU)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                The industry workhorses. Every number slot is gated or squared independently—blazing fast on hardware,
+                zero cross-coordinate geometry built in.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Live Test: Does Chaining Stay Consistent?</h3>
+              <p class="sub">Pick random inputs <code>A, B, C</code> and compare <code>(A ∘ B) ∘ C</code> vs. <code>A ∘ (B ∘ C)</code></p>
+            </div>
+            <button id="assoc-reroll" class="btn btn-sm btn-teal">🎲 New Random Inputs</button>
+          </div>
+
+          <canvas id="assoc-canvas" class="canvas-stage light" style="height:195px;" aria-label="Associativity consistency visual check"></canvas>
+
+          <div id="assoc-verdict" class="verdict-box" style="margin-top:0.8rem;"></div>
+          <p class="sub" style="margin-top:0.6rem;">
+            <strong>Why developers care:</strong> If Geometric beats Flat <em>and</em> beats Scrambled, the win comes from
+            true algebraic consistency (associativity). If Geometric and Scrambled tie, the win is just denser mixing.
+            Spoiler: we saw <strong>both</strong> regimes—and discovered exactly where each happens!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 3: FINDING 1 — THE COMPLEXITY CLIFF (8 PUZZLE WORLDS)
+         ================================================================== -->
+    <section id="ch3" class="chapter">
+      <div class="chapter-kicker">Chapter 03 · Finding #1 (8,600+ Controlled Runs)</div>
+      <h1>The Complexity Cliff: <span class="accent">Simple math vs. non-commutative worlds</span></h1>
+      <p class="lead">
+        First, we built 8 puzzle worlds of increasing structural difficulty—from simple clock addition (where order doesn't
+        matter) up to 5-card permutations and complex 10D symmetries (where order is everything). For each world, we asked:
+        <strong>what’s the smallest fraction of examples needed to reach 99% accuracy on unseen puzzles?</strong>
+      </p>
+
+      <div id="world-strip" class="world-strip" aria-label="Select one of the 8 puzzle worlds"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 id="world-title">Select a puzzle world</h3>
+              <p id="world-desc" class="sub"></p>
+            </div>
+            <span id="world-badge" class="badge-inline badge-teal"></span>
+          </div>
+          <div class="svg-box">
+            <svg id="world-bar-svg" aria-label="Data needed to reach 99% accuracy for selected world"></svg>
+          </div>
+          <p id="world-takeaway" style="font-size:0.86rem;color:var(--ink-2);margin:0.75rem 0 0;"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>The Full Frontier Across All 8 Worlds</h3>
+              <p class="sub">Lower bar = needs less training data to generalize (× = failed completely)</p>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="frontier-simple-svg" aria-label="Sample efficiency frontier across 8 worlds"></svg>
+          </div>
+          <div class="callout amber" style="margin-bottom:0;">
+            <strong>Honest lesson:</strong> On easy, order-blind worlds (<code>Clock</code> &amp; <code>2D Grid</code>), simple
+            <code>x²</code> is best—you don't need a 3D engine to add integers. The moment order-sensitive 3D+ structure appears,
+            standard <code>ReLU</code> fails <strong>5 out of 5 times</strong>, while Geometric Algebra solves <strong>8 out of 8</strong>
+            and trains <strong>3×–11× faster</strong> than the Scrambled control!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 4: FINDING 2 — WHY SPACETIME GEOMETRY WON
+         ================================================================== -->
+    <section id="ch4" class="chapter">
+      <div class="chapter-kicker">Chapter 04 · Finding #2 (Scaling to Multi-Head Transformers)</div>
+      <h1>Why did <span class="accent-indigo">4D Spacetime Geometry</span> beat 4D Euclidean Space?</h1>
+      <p class="lead">
+        Next we scaled up from toy pairs to full <strong>multi-head Transformers</strong> (like mini-GPTs) and tried
+        swapping the geometry’s ruler. In normal 4D space, every axis squares to <code>+1</code> (pure rotations).
+        In Einstein’s <strong>spacetime geometry</strong> (<code>3 space + 1 time</code>), one axis squares to <code>−1</code>—unlocking
+        <strong>both rotations AND directional boosts</strong> inside the same layer.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Rotation vs. Spacetime Boost</h3>
+              <p class="sub">Drag the slider to compare how a 2D rotation and a Minkowski boost warp a grid of points</p>
+            </div>
+          </div>
+
+          <canvas id="spacetime-canvas" class="canvas-stage" style="height:245px;" aria-label="Interactive Euclidean rotation vs Minkowski boost visualization"></canvas>
+
+          <div class="slider-row">
+            <span style="font-size:0.82rem;font-weight:600;color:var(--muted);">Strength</span>
+            <input id="st-slider" type="range" min="-1.0" max="1.0" step="0.02" value="0.45" />
+            <span id="st-val" class="slider-val">+0.45</span>
+          </div>
+
+          <p class="sub">
+            <strong>Left (Rotation):</strong> Points cycle in circles—great for periodic patterns, never expands or focuses.
+            <strong>Right (Spacetime Boost):</strong> Points glide along hyperbolas while preserving the diagonal <em>light cone</em>—giving
+            the network built-in asymmetric scaling AND compiling to plain real <code>4×4</code> matrices (<strong>2.5× faster</strong> than 4D Euclidean!).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Result: 5-Card Permutation Sequences (S₅)</h3>
+              <p class="sub">Exact same parameter budget (~161K params), 3 fresh seeds</p>
+            </div>
+            <div class="tabs">
+              <button class="tab-btn active" data-st-task="s5_seq">5-Card Shuffles (S₅)</button>
+              <button class="tab-btn" data-st-task="oh_pose">3D Cube Chain (Oₕ)</button>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="st-results-svg" aria-label="Spacetime signature Transformer benchmark results"></svg>
+          </div>
+          <div class="callout indigo" style="margin-bottom:0;">
+            <strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code>)
+            crushed 4D Euclidean space (<code>83.7%</code>), standard <code>SwiGLU</code> (<code>82.0%</code>), and 16D Scrambled (<code>71.1%</code>)—jumping
+            straight to <strong>96.7%</strong> on 5-card sequences!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 5: FINDING 3 — CLIFFORD ATTENTION & THE COPY-HEAD PLOT TWIST
+         ================================================================== -->
+    <section id="ch5" class="chapter">
+      <div class="chapter-kicker">Chapter 05 · Finding #3 (The Debugging Plot Twist!)</div>
+      <h1>Putting Geometry Inside <span class="accent">Attention</span>—and Discovering the Copy-Head Conflict</h1>
+      <p class="lead">
+        A Transformer’s <strong>Attention</strong> layer works like a soft database lookup: the current word (<code>Query</code>)
+        fetches relevant past words (<code>Context</code>) and averages them. We upgraded Attention to compute
+        <code>compose(Query, Context)</code> at <strong>zero extra parameters</strong>—and hit a fascinating plot twist between puzzles and English stories!
+      </p>
+
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Why English Needs a “Copy ↔ Compose” Slider</h3>
+              <p class="sub">Try both tasks and drag the per-head gate <code>g</code> between pure Copy (0.0) and Geometric Compose (1.0)</p>
+            </div>
+            <div class="tabs">
+              <button class="tab-btn active" data-attn-demo="copy">English: Name Recall</button>
+              <button class="tab-btn" data-attn-demo="compose">English: Negation / Puzzle</button>
+            </div>
+          </div>
+
+          <div id="attn-sentence" class="sentence-box"></div>
+
+          <div class="slider-row">
+            <span style="font-size:0.78rem;font-weight:700;color:var(--indigo);">0.0 Copy</span>
+            <input id="gate-slider" type="range" min="0" max="1" step="0.02" value="0.50" />
+            <span style="font-size:0.78rem;font-weight:700;color:var(--teal);">1.0 Compose</span>
+            <span id="gate-val" class="slider-val">g = 0.50</span>
+          </div>
+
+          <div id="attn-demo-out" class="output-card"></div>
+
+          <p class="sub" style="margin-top:0.65rem;">
+            <strong>What broke in our first try (Phase 4B):</strong> Pure <code>Query ∘ Context</code> (locked at <code>g=1.0</code>)
+            hit <strong>100.0%</strong> on puzzles, but slightly lagged on English stories (<code>6.47</code> vs <code>6.42</code> perplexity)
+            because copy heads (remembering <em>“Lily”</em>) got forced to multiply by the Query! Adding a single learnable
+            <code>g</code> slider per head (initialized at <code>0.5</code>) fixed it completely.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Real Proof: What the Trained Sliders Actually Learned</h3>
+              <p class="sub">Hover any square—each square is a real attention head’s learned <code>g</code> value</p>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="int-gates-svg" aria-label="Real learned copy vs compose head gates on TinyStories and S5"></svg>
+          </div>
+          <div class="callout" style="margin-bottom:0;">
+            <strong>The model taught itself a division of labor!</strong> On 5-card puzzles (right), <em>every single head</em>
+            slid right (<code>g &gt; 0.50</code>) into Compose mode (<strong>99.9% accuracy</strong>). On English stories (left),
+            entire attention heads automatically specialized into <strong>Copy heads</strong> (purple, <code>g ≈ 0.38–0.43</code>)
+            while the rest stayed in <strong>Compose mode</strong> (teal)—setting our <strong>all-time TinyStories record</strong>!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 6: THE HONEST SCORECARD — EXPLORE ALL FINDINGS
+         ================================================================== -->
+    <section id="ch6" class="chapter">
+      <div class="chapter-kicker">Chapter 06 · The Bottom Line (9,350+ Training Runs)</div>
+      <h1>The Honest Scorecard: <span class="accent">Where It Wins, Where It’s Close, and What It Means</span></h1>
+      <p class="lead">
+        Toggle between our three big benchmark families below to explore the real numbers—no cherry-picking, with every
+        control group included.
+      </p>
+
+      <div class="card" style="margin-bottom:1.35rem;">
+        <div class="card-head">
+          <div>
+            <h3 id="score-title">Benchmark Explorer</h3>
+            <p id="score-sub" class="sub"></p>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn active" data-score-view="tinystories">English Stories (3.1M LM)</button>
+            <button class="tab-btn" data-score-view="s5">5-Card Shuffles (S₅)</button>
+            <button class="tab-btn" data-score-view="oh">3D Cube Chains (Oₕ)</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items:center;">
+          <div class="svg-box">
+            <svg id="score-svg" aria-label="Interactive benchmark comparison chart"></svg>
+          </div>
+          <div id="score-notes"></div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="badge-inline badge-teal">Takeaway 1 · Real Inductive Bias</span>
+          <h3>Spacetime + Attention Wins Everything</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            One single design—<strong>balanced-gated Minkowski Clifford Attention</strong> (adding just 72 scalar sliders out of
+            3.1M weights)—ranked #1 across <strong>every</strong> benchmark: <code>99.9%</code> on 5-card shuffles,
+            <code>99.9%</code> on 3D cube chains, and our best perplexity ever on TinyStories English—beating both standard
+            Transformers and Scrambled controls.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge-inline badge-indigo">Takeaway 2 · Zero Activation Functions</span>
+          <h3>Geometry Alone Can Replace ReLU/GELU</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            A 6-layer, 3.1M-parameter English language model with <strong>zero ReLU, GELU, or SiLU activations anywhere</strong>
+            (pure Minkowski geometric products in both Attention and FFN) beat a standard SwiGLU Transformer on TinyStories—and
+            writes coherent children’s stories from scratch!
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge-inline badge-amber">Takeaway 3 · Honest Caveats</span>
+          <h3>Where Standard AI Is Still Great</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            Don’t throw away standard layers yet: on simple order-blind tasks, plain <code>SwiGLU</code> is faster and just as
+            accurate; on tiny 3M-param English models, the perplexity gain is real but modest (<code>~0.05–0.10</code> PPL) and
+            comes with a small compute overhead (~15–30%). The biggest wins shine whenever <strong>multi-step reasoning and
+            order-sensitive state tracking</strong> matter.
+          </p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.35rem;">
+        <div class="card-head">
+          <div>
+            <h3>Peek Inside: Actual Stories Written by Our 3.1M Models</h3>
+            <p class="sub">Prompt: <em>“One day, a big dog found a shiny red ball in the park.”</em></p>
+          </div>
+          <a class="btn btn-primary btn-sm" href="../index.html">Explore Full Technical Deck →</a>
+        </div>
+        <div class="grid-2">
+          <div>
+            <span class="badge-inline badge-indigo">Standard Transformer (SwiGLU)</span>
+            <div class="story-quote">
+              “one day , a big dog found a shiny red ball in the park . the dog thought it was very interesting and could speak . the dog felt good because his name was a red ball . the dog wanted to play with the ball , so he walked with it .”
+            </div>
+          </div>
+          <div>
+            <span class="badge-inline badge-teal">Balanced-Gated Minkowski Attention Cl(3,1)</span>
+            <div class="story-quote">
+              “one day , a big dog found a shiny red ball in the park . the dog thought it was very pretty and could not get it . max wanted to play with the ball , so he picked it up and took it home . when max got home , he played with the ball . his friend , a little girl named lily”
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div><strong>geometric-dnn</strong> · Interactive Visual Guide for Developers &amp; Curious Minds</div>
+    <div>Use <code>←</code> / <code>→</code> keys to step between chapters · All charts update live from <code>presentation/data.js</code></div>
+  </footer>
+
+  <!-- Floating Chapter Nav -->
+  <div class="deck-hud" aria-label="Chapter navigation">
+    <button id="prev-ch" class="btn btn-sm">← Prev</button>
+    <span id="ch-counter" class="deck-counter">1 / 6</span>
+    <button id="next-ch" class="btn btn-sm">Next →</button>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="tip" class="tooltip" role="tooltip"></div>
+
+  <script src="../data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

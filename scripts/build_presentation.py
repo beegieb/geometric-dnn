@@ -444,6 +444,55 @@ def _count_jsonl_under(directory: Path, fallback: int) -> int:
     return total if total > 0 else fallback
 
 
+def _parse_phase4_seq_md(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    _, rows = parse_markdown_table(path.read_text(encoding="utf-8").splitlines())
+    out = []
+    for r in rows:
+        if len(r) < 8:
+            continue
+        out.append({
+            "group": r[0],
+            "arm": r[1].strip("`"),
+            "params": int(try_float(r[2]) or 0),
+            "s5_seq": parse_mean_std(r[3]),
+            "s5_ood": parse_mean_std(r[4]),
+            "oh_pose": parse_mean_std(r[5]),
+            "oh_ood": parse_mean_std(r[6]),
+            "timeSec": try_float(r[7]),
+        })
+    return out
+
+
+def _parse_gate_probes_md(path: Path) -> dict[str, list[dict[str, Any]]]:
+    """Extracts learned per-layer blend gates g_h = σ(γ_h) from probe markdown."""
+    if not path.exists():
+        return {}
+    out: dict[str, list[dict[str, Any]]] = {}
+    cur_arm: str | None = None
+    cur_layer: int | None = None
+    for ln in path.read_text(encoding="utf-8").splitlines():
+        if ln.startswith("# ") and "`" in ln:
+            m = re.search(r"`([^`]+)`(?:\s+on\s+`([^`]+)`)?", ln)
+            if m:
+                cur_arm = f"{m.group(1)}@{m.group(2)}" if m.group(2) else m.group(1)
+        elif ln.startswith("## Layer "):
+            m = re.match(r"## Layer (\d+)", ln)
+            if m:
+                cur_layer = int(m.group(1))
+        elif "Learned blend gates" in ln and cur_arm is not None and cur_layer is not None:
+            m = re.search(r"mean=`([0-9.]+)`.*`\[([^\]]+)\]`", ln)
+            if m:
+                vals = [float(x.strip()) for x in m.group(2).split(",") if x.strip()]
+                out.setdefault(cur_arm, []).append({
+                    "layer": cur_layer,
+                    "mean": float(m.group(1)),
+                    "gates": vals,
+                })
+    return out
+
+
 def collect_phases(results_dir: Path) -> dict[str, Any]:
     p1_oh = _parse_sample_eff_md(results_dir / "phase1_sweep" / "oh_pose" / "sample_eff_report.md")
     p1_s5 = _parse_sample_eff_md(results_dir / "phase1_sweep" / "s5_seq" / "sample_eff_report.md")
@@ -452,6 +501,12 @@ def collect_phases(results_dir: Path) -> dict[str, Any]:
     p2_ts = _parse_tinystories_md(results_dir / "phase2_tinystories" / "report.md")
     p3_seq = _parse_spacetime_seq_md(results_dir / "phase3_spacetime" / "seq" / "report.md")
     p3_ts = _parse_tinystories_md(results_dir / "phase3_tinystories_spacetime" / "report.md")
+    p4a_seq = _parse_phase4_seq_md(results_dir / "phase4_attn" / "seq" / "report.md")
+    p4b_ts = _parse_tinystories_md(results_dir / "phase4_tinystories_attn" / "report.md")
+    p4c_seq = _parse_phase4_seq_md(results_dir / "phase4c_gated_attn" / "seq_balanced" / "report.md")
+    p4c_ts = _parse_tinystories_md(results_dir / "phase4c_tinystories_gated_attn" / "report.md")
+    p4c_gates_ts = _parse_gate_probes_md(results_dir / "phase4c_tinystories_gated_attn" / "linguistic_probes.md")
+    p4c_gates_seq = _parse_gate_probes_md(results_dir / "phase4c_gated_attn" / "seq_balanced" / "attn_probes.md")
 
     run_counts = {
         "phase1": _count_jsonl_under(results_dir / "phase1_sweep", 306),
@@ -459,6 +514,10 @@ def collect_phases(results_dir: Path) -> dict[str, Any]:
         "phase2_tinystories": _count_jsonl_under(results_dir / "phase2_tinystories", 10),
         "phase3_seq": _count_jsonl_under(results_dir / "phase3_spacetime", 66),
         "phase3_tinystories": _count_jsonl_under(results_dir / "phase3_tinystories_spacetime", 12),
+        "phase4a_seq": _count_jsonl_under(results_dir / "phase4_attn", 90),
+        "phase4b_tinystories": _count_jsonl_under(results_dir / "phase4_tinystories_attn", 18),
+        "phase4c_seq": _count_jsonl_under(results_dir / "phase4c_gated_attn", 96),
+        "phase4c_tinystories": _count_jsonl_under(results_dir / "phase4c_tinystories_gated_attn", 7),
     }
 
     return {
@@ -474,6 +533,14 @@ def collect_phases(results_dir: Path) -> dict[str, Any]:
         "phase2_tinystories": p2_ts,
         "phase3_seq": p3_seq,
         "phase3_tinystories": p3_ts,
+        "phase4a_seq": p4a_seq,
+        "phase4b_tinystories": p4b_ts,
+        "phase4c_seq": p4c_seq,
+        "phase4c_tinystories": p4c_ts,
+        "phase4c_gates": {
+            "tinystories": p4c_gates_ts,
+            "seq": p4c_gates_seq,
+        },
     }
 
 
@@ -840,7 +907,7 @@ def collect_data(results_dir: Path) -> dict[str, Any]:
                     if task_dir.is_dir() and not task_dir.name.startswith("."):
                         if (task_dir / "final.jsonl").exists() or (task_dir / "report.md").exists():
                             fraction_tasks[task_dir.name] = build_fraction_entry(task_dir)
-            elif child.name.startswith(("phase1_", "phase2_", "phase3_")):
+            elif child.name.startswith(("phase1_", "phase2_", "phase3_", "phase4")):
                 continue
             else:
                 if (child / "final.jsonl").exists() or (child / "report.md").exists():
@@ -960,7 +1027,7 @@ def main() -> None:
         f"Built presentation data in {args.out}:\n"
         f"  - Experiment 1 tasks: {list(data['exp1'].keys())}\n"
         f"  - Experiment 1b groups ({m['fractionTaskCount']}): {data['taskOrder']}\n"
-        f"  - Phases 1–3 runs ingested: {m['phaseRunsIngested']:,} ({data['phases']['runCounts']})\n"
+        f"  - Phases 1–4 runs ingested: {m['phaseRunsIngested']:,} ({data['phases']['runCounts']})\n"
         f"  - Arms discovered ({m['armCount']}): {data['armOrder']}\n"
         f"  - Total training runs ingested: {m['totalRunsIngested']:,}\n"
         f"  - Bundle size: data.js = {len(json_str)/1024:.1f} KB"

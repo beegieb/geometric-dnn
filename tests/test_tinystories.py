@@ -78,3 +78,55 @@ def test_nanolm_iso_params_and_end_to_end_smoke():
     assert "Sample-Efficiency Curve" in rep
     pmd = format_linguistic_probe_md(probes)
     assert "Antonym 3D Angles" in pmd
+
+
+def test_nanolm_clifford_attention_iso_params_and_probe():
+    # Verify exact parameter parity at full TinyStories scale (d_model=192, attn_heads=6, layers=6)
+    configs = [
+        ("dense-swiglu", 3, 0, "std"),
+        ("dense-swiglu", 3, 0, "diag-gate"),
+        ("dense-swiglu", 3, 0, "geo"),
+        ("dense-swiglu", 3, 0, "sandwich"),
+        ("dense-swiglu", 3, 0, "scrambled"),
+        ("dense-swiglu", 4, 1, "geo"),
+        ("dense-swiglu", 4, 0, "scrambled"),
+        ("dense-geoglu", 3, 0, "geo"),
+        ("dense-geoglu", 4, 1, "geo"),
+    ]
+    counts = [
+        count_params(
+            NanoLM(ffn, vocab_size=2048, context_len=256, d_model=192, layers=6, attn_heads=6, n=n, q=q, attn_mode=am)
+        )["total"]
+        for ffn, n, q, am in configs
+    ]
+    assert len(set(counts)) == 1, f"TinyStories Phase 4B arms must be exact iso-param, got {counts}"
+
+    # End-to-end smoke + attention probe on Cl(3,1) geo+dense-swiglu
+    tr, va = _synthetic_stories()
+    corpus = build_corpus_from_texts(tr, va, vocab_size=128)
+    res, model = train_lm_one(
+        corpus,
+        arm="dense-swiglu",
+        n=4,
+        q=1,
+        d_model=32,
+        layers=2,
+        attn_heads=2,
+        context_len=24,
+        steps=4,
+        batch_size=8,
+        eval_every=2,
+        eval_batches=2,
+        seed=1,
+        device="cpu",
+        return_model=True,
+        attn_mode="geo",
+    )
+    assert res.attn_mode == "geo"
+    pr = probe_tinystories_linguistics(model, corpus, context_len=24, num_chunks=4)
+    assert "attn" in pr["layers"][0]
+    assert "spacetime" in pr["layers"][0]["attn"]["q"]
+    pmd = format_linguistic_probe_md({"geo+dense-swiglu[Cl(3,1)]": pr})
+    assert "Live `[Q, C]` commutator ratio" in pmd
+    assert "Cl(3, 1)" in pmd
+

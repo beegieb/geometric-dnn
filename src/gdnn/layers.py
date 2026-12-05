@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from .blades import grades, metric_sign, neg_mask_for, reorder_sign
+from .blades import blade_norm_signs, grades, metric_sign, neg_mask_for, reorder_sign
 from .kernels import MatrixKernel, RealM4Kernel
 
 
@@ -490,3 +490,243 @@ class ScrambledProduct(nn.Module):
         dim = self.dim
         left = a.index_select(-1, self.xor).unflatten(-1, (dim, dim)) * self.sign.to(a.dtype)
         return (left @ b.unsqueeze(-1)).squeeze(-1) * self.scale
+
+
+class CliffordRotorPosEnc(nn.Module):
+    """Relative-position Clifford rotor ``R_h(t) = exp(t B_h) in Spin(3) subset Spin(p, q)``.
+
+    Generalises RoPE (2D planar rotations in ``Cl(2, 0)``) to full 3D/multivector quaternion
+    rotors acting by exact left geometric multiplication ``x -> R_h(t) * x``. Because ``B_h``
+    spans a definite 2D/3D subspace (``B_h^2 = -||B_h||^2 <= 0``), left multiplication by
+    ``R_h(t)`` is strictly orthogonal in both the Euclidean and Minkowski inner products, giving
+    exact relative-position invariance for Q/K scores AND enabling O(T) parallel transport of
+    value multivectors via ``R_h(-t) * sum_s alpha_{t,s} (R_h(s) * V_s)``.
+    """
+
+    def __init__(self, num_mvs: int, n: int, q: int = 0, base: float = 10000.0):
+        super().__init__()
+        if n < 2:
+            raise ValueError(f"CliffordRotorPosEnc requires n >= 2, got {n}")
+        self.num_mvs = num_mvs
+        self.n = n
+        self.p = p = n - q
+        self.q = q
+        self.dim = 1 << n
+        self._unscale = math.sqrt(self.dim)
+        self.prod = CliffordProduct(n, q=q)
+
+        # Pick 3 mutually anticommuting compact bivectors (or 1 when definite subspace < 3D).
+        if p >= 3:
+            axes = (0, 1, 2)
+        elif q >= 3:
+            axes = (p, p + 1, p + 2)
+        elif p >= 2:
+            axes = (0, 1)
+        else:
+            axes = (p, p + 1)
+
+        if len(axes) == 3:
+            a, b, c = axes
+            plane_idx = [(1 << a) | (1 << b), (1 << b) | (1 << c), (1 << a) | (1 << c)]
+        else:
+            a, b = axes
+            plane_idx = [(1 << a) | (1 << b)]
+        self.register_buffer("plane_idx", torch.tensor(plane_idx, dtype=torch.long), persistent=False)
+
+        # Initialise log-spaced RoPE frequencies along well-separated unit directions.
+        freqs = base ** (-torch.arange(num_mvs, dtype=torch.float32) / max(num_mvs, 1))
+        if len(plane_idx) == 3:
+            idx = torch.arange(num_mvs, dtype=torch.float32)
+            golden = math.pi * (3.0 - math.sqrt(5.0))
+            z = 1.0 - 2.0 * (idx + 0.5) / max(num_mvs, 1)
+            rad = (1.0 - z.pow(2)).clamp_min(0.0).sqrt()
+            phi = golden * idx
+            dirs = torch.stack([rad * torch.cos(phi), rad * torch.sin(phi), z], dim=-1)
+            init_b = dirs * freqs[:, None]
+        else:
+            init_b = freqs[:, None]
+        self.bivector = nn.Parameter(init_b)
+
+    def rotors(self, seq_len: int, device: torch.device, dtype: torch.dtype, inverse: bool = False) -> Tensor:
+        """Returns unit rotors ``R(±t)`` of shape ``(1, T, num_mvs, 2**n)``."""
+        b = self.bivector.float()
+        omega = b.norm(dim=-1, keepdim=True)  # (M, 1)
+        b_hat = b / omega.clamp_min(1e-8)
+        pos = torch.arange(seq_len, device=device, dtype=torch.float32)[:, None]  # (T, 1)
+        theta = pos * omega.squeeze(-1)[None, :]  # (T, M)
+        cos_t = torch.cos(theta)
+        sin_t = -torch.sin(theta) if inverse else torch.sin(theta)
+
+        r = torch.zeros(seq_len, self.num_mvs, self.dim, device=device, dtype=torch.float32)
+        r[..., 0] = cos_t
+        vals = sin_t[..., None] * b_hat[None, :, :]  # (T, M, K)
+        r.index_copy_(-1, self.plane_idx, vals)
+        return r.unsqueeze(0).to(dtype)
+
+    def apply(self, x: Tensor, inverse: bool = False) -> Tensor:
+        """Applies ``R_h(±t) * x`` to ``x`` of shape ``(B, T, num_mvs, 2**n)``."""
+        r = self.rotors(x.shape[1], x.device, x.dtype, inverse=inverse)
+        return self.prod(r, x) * self._unscale
+
+
+CLIFFORD_ATTN_MODES = (
+    "std",
+    "diag-gate",
+    "diag-res-gate",
+    "geo",
+    "geo-res",
+    "geo-gate",
+    "sandwich",
+    "sandwich-gate",
+    "scrambled",
+    "scrambled-gate",
+)
+
+
+class CliffordAttention(nn.Module):
+    """Multi-head causal self-attention with Clifford geometric products and optional Spin(p, q) RoPE.
+
+    For each attention head, Q, K, V are partitioned into multivectors in ``Cl(p, q)``.
+    Standard FlashAttention / SDPA computes the causal context ``C_t = sum_{s<=t} alpha_{t,s} V_s``.
+    By bilinearity of the geometric and sandwich products, multiplying on the left by normalised
+    query multivector ``Q_hat_t`` in O(T) computes the exact attention-weighted pairwise composition:
+      - ``geo``:       ``Q_hat_t * C_t = sum_{s<=t} alpha_{t,s} (Q_hat_t * V_s)``
+      - ``geo-res``:   ``(C_t + Q_hat_t * C_t) / sqrt(2)``
+      - ``sandwich``:  ``Q_hat_t * C_t * ~Q_hat_t = sum_{s<=t} alpha_{t,s} (Q_hat_t * V_s * ~Q_hat_t)``
+      - ``diag-gate``: ``Q_hat_t * C_t`` (1D elementwise Hadamard control, zero extra params)
+      - ``scrambled``: ``ScrambledProduct(Q_hat_t, C_t)`` (non-associative control, zero extra params)
+      - ``std``:       ``C_t`` (standard causal SDPA baseline)
+
+    When ``use_rotor_pos=True``, applies learned per-multivector ``CliffordRotorPosEnc`` ``R_h(t)``
+    to Q, K, and (when ``transport_values=True``) parallel-transports values ``V_s`` via
+    ``R_h(-t) * SDPA(R_h(t) Q, R_h(s) K, R_h(s) V)``.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        attn_heads: int,
+        n: int = 3,
+        q: int = 0,
+        mode: str = "geo",
+        use_rotor_pos: bool = False,
+        transport_values: bool = True,
+        metric_score: bool = False,
+        rope_base: float = 10000.0,
+        seed: int = 0,
+        eps: float = 1e-6,
+    ):
+        super().__init__()
+        if mode not in CLIFFORD_ATTN_MODES:
+            raise ValueError(f"unknown mode {mode!r}; choose from {CLIFFORD_ATTN_MODES}")
+        if d_model % attn_heads != 0:
+            raise ValueError(f"d_model={d_model} not divisible by attn_heads={attn_heads}")
+        dim = 1 << n
+        head_dim = d_model // attn_heads
+        if head_dim % dim != 0:
+            raise ValueError(
+                f"head_dim={head_dim} (d_model={d_model}/attn_heads={attn_heads}) "
+                f"must be divisible by 2**n={dim}"
+            )
+        self.d_model = d_model
+        self.attn_heads = attn_heads
+        self.head_dim = head_dim
+        self.n = n
+        self.p = n - q
+        self.q = q
+        self.dim = dim
+        self.num_mvs = d_model // dim
+        self.mvs_per_head = head_dim // dim
+        self.mode = mode
+        self.use_rotor_pos = use_rotor_pos
+        self.transport_values = transport_values
+        self.metric_score = metric_score and q > 0
+        self.eps = eps
+
+        self.qkv = nn.Linear(d_model, 3 * d_model, bias=False)
+        self.proj = nn.Linear(d_model, d_model, bias=False)
+
+        self.prod: nn.Module | None = None
+        if mode in ("geo", "geo-res", "geo-gate"):
+            self.prod = CliffordProduct(n, q=q)
+        elif mode in ("sandwich", "sandwich-gate"):
+            self.prod = CliffordSandwich(n, q=q, eps=eps)
+        elif mode in ("scrambled", "scrambled-gate"):
+            self.prod = ScrambledProduct(n, seed=seed + 7919)
+
+        # Per-multivector learnable sigmoid gate logit (zero-init -> g_h = 0.5, exact balanced
+        # variance-preserving interpolation between linear copy C_t and geometric product Q_hat * C_t).
+        self.res_gate: nn.Parameter | None = (
+            nn.Parameter(torch.zeros(self.num_mvs))
+            if mode in ("diag-res-gate", "geo-gate", "sandwich-gate", "scrambled-gate")
+            else None
+        )
+
+        self.rotor_pos: CliffordRotorPosEnc | None = (
+            CliffordRotorPosEnc(self.num_mvs, n, q=q, base=rope_base) if use_rotor_pos else None
+        )
+        if self.metric_score:
+            eta = torch.from_numpy(blade_norm_signs(self.p, q).astype(np.float32))
+            self.register_buffer("metric_eta", eta, persistent=False)
+
+    def _gate_blend(self, c_mv: Tensor, prod_mv: Tensor) -> Tensor:
+        """Variance-preserving convex blend ``((1-g)*C + g*P) / sqrt((1-g)^2 + g^2)``."""
+        assert self.res_gate is not None
+        g = torch.sigmoid(self.res_gate.float())  # (M,), init 0.5
+        denom = ((1.0 - g).pow(2) + g.pow(2)).sqrt()
+        w_c = ((1.0 - g) / denom).to(c_mv.dtype)[None, None, :, None]
+        w_p = (g / denom).to(c_mv.dtype)[None, None, :, None]
+        return w_c * c_mv + w_p * prod_mv
+
+    def _compose(self, q_mv: Tensor, c_mv: Tensor) -> Tensor:
+        """Composes multivector query ``q_mv`` with SDPA context ``c_mv`` of shape ``(B, T, M, D)``."""
+        if self.mode == "std":
+            return c_mv
+        if self.mode in ("sandwich", "sandwich-gate"):
+            assert self.prod is not None
+            out = self.prod(q_mv, c_mv)
+            return self._gate_blend(c_mv, out) if self.res_gate is not None else out
+        # RMS-normalise Q per multivector to decouple softmax temperature from multiplicative scale.
+        q_rms = (q_mv.float().pow(2).mean(dim=-1, keepdim=True) + self.eps).sqrt().to(q_mv.dtype)
+        q_hat = q_mv / q_rms
+        if self.mode in ("diag-gate", "diag-res-gate"):
+            out = q_hat * c_mv
+            return self._gate_blend(c_mv, out) if self.res_gate is not None else out
+        assert self.prod is not None
+        out = self.prod(q_hat, c_mv)
+        if self.mode == "geo-res":
+            return (c_mv + out) * (2.0**-0.5)
+        return self._gate_blend(c_mv, out) if self.res_gate is not None else out
+
+    def forward_with_intermediates(self, x: Tensor) -> tuple[Tensor, dict[str, Tensor]]:
+        """Forward pass returning ``(output, intermediates)`` for Clifford attention probing."""
+        b, t, c = x.shape
+        qkv = self.qkv(x).reshape(b, t, 3, self.num_mvs, self.dim)
+        q_mv, k_mv, v_mv = qkv.unbind(dim=2)  # each (B, T, M, D)
+
+        q_sdpa, k_sdpa, v_sdpa = q_mv, k_mv, v_mv
+        if self.rotor_pos is not None:
+            q_sdpa = self.rotor_pos.apply(q_sdpa, inverse=False)
+            k_sdpa = self.rotor_pos.apply(k_sdpa, inverse=False)
+            if self.transport_values:
+                v_sdpa = self.rotor_pos.apply(v_sdpa, inverse=False)
+
+        if self.metric_score:
+            k_sdpa = k_sdpa * self.metric_eta.to(k_sdpa.dtype)
+
+        qh = q_sdpa.reshape(b, t, self.attn_heads, self.head_dim).transpose(1, 2)
+        kh = k_sdpa.reshape(b, t, self.attn_heads, self.head_dim).transpose(1, 2)
+        vh = v_sdpa.reshape(b, t, self.attn_heads, self.head_dim).transpose(1, 2)
+        ch = F.scaled_dot_product_attention(qh, kh, vh, is_causal=True)  # (B, nh, T, hd)
+        c_mv = ch.transpose(1, 2).reshape(b, t, self.num_mvs, self.dim)
+
+        if self.rotor_pos is not None and self.transport_values:
+            c_mv = self.rotor_pos.apply(c_mv, inverse=True)
+
+        y_mv = self._compose(q_mv, c_mv)
+        out = self.proj(y_mv.reshape(b, t, c))
+        return out, {"q": q_mv, "k": k_mv, "v": v_mv, "context": c_mv, "composed": y_mv}
+
+    def forward(self, x: Tensor) -> Tensor:
+        out, _ = self.forward_with_intermediates(x)
+        return out

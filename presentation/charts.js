@@ -953,5 +953,223 @@
     svg.innerHTML = html;
   };
 
+  /* ------------------------------------------------------------------------
+     9. Phase 4A / 4C: Clifford Attention Sequence Comparison Bar Chart
+     ------------------------------------------------------------------------ */
+  Charts.renderPhase4AttnChart = function (svg, data, viewKey) {
+    if (!svg || !data?.phases) return;
+    const is4C = viewKey.startsWith("4c_");
+    const taskKey = viewKey.endsWith("oh_pose") ? "oh_pose" : "s5_seq";
+    const src = is4C ? data.phases.phase4c_seq : data.phases.phase4a_seq;
+    if (!src?.length) return;
+
+    const rows = src
+      .filter((r) => r[taskKey] && typeof r[taskKey].mean === "number")
+      .slice()
+      .sort((a, b) => b[taskKey].mean - a[taskKey].mean);
+    if (!rows.length) return;
+
+    const W = 560, H = is4C ? 275 : 345;
+    const pad = { l: 196, r: 92, t: 24, b: 22 };
+    const iw = W - pad.l - pad.r;
+    const ih = H - pad.t - pad.b;
+    const rowH = ih / rows.length;
+
+    const colorFor = (arm) => {
+      if (arm.includes("Cl(3,1)")) return "#22d3ee";
+      if (arm.includes("geo") && !arm.includes("rope")) return "#34d399";
+      if (arm.includes("rope")) return "#38bdf8";
+      if (arm.includes("scrambled")) return "#f59e0b";
+      if (arm.includes("sandwich")) return "#fb7185";
+      if (arm.includes("diag")) return "#a78bfa";
+      return "#94a3b8";
+    };
+
+    const subtitle = `${is4C ? "Phase 4C Balanced Gate (g=0.5 init)" : "Phase 4A Clifford Attention"} · ${taskKey === "s5_seq" ? "S₅ Sequences" : "3D Oₕ Pose"} (N=2500, 3 seeds)`;
+    let html = `<text x="${pad.l}" y="14" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">${esc(subtitle)}</text>`;
+
+    [0.25, 0.5, 0.75, 1.0].forEach((g) => {
+      const gx = pad.l + g * iw;
+      html += `<line x1="${gx.toFixed(1)}" y1="${pad.t}" x2="${gx.toFixed(1)}" y2="${H - pad.b}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="${g === 1 ? "none" : "2,3"}"/>`;
+      html += `<text x="${gx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono,monospace" font-size="8.3">${Math.round(g * 100)}%</text>`;
+    });
+
+    rows.forEach((r, idx) => {
+      const m = r[taskKey].mean;
+      const s = r[taskKey].std || 0;
+      const y = pad.t + idx * rowH + 2.5;
+      const bh = Math.max(10, rowH - 5);
+      const bw = Math.max(4, Math.min(1, m) * iw);
+      const col = colorFor(r.arm);
+      const isStar = r.arm.includes("geo") && r.arm.includes("Cl(3,1)") && !r.arm.includes("rope");
+      const tip = `<strong>${esc(r.arm)}</strong> (${esc(r.group)})<br>` +
+        `ID Test Final: <strong>${(m * 100).toFixed(1)}% ± ${(s * 100).toFixed(1)}%</strong><br>` +
+        `Params: <strong>${(r.params || 0).toLocaleString()}</strong> · Runtime: <strong>${r.timeSec ?? "—"}s</strong>`;
+
+      html += `<text x="${pad.l - 7}" y="${y + bh * 0.76}" text-anchor="end" fill="${isStar ? "#f8fafc" : "#cbd5e1"}" font-family="JetBrains Mono,monospace" font-size="8.6" font-weight="${isStar ? "700" : "500"}">${esc(r.arm)}</text>`;
+      html += `<rect x="${pad.l}" y="${y}" width="${iw}" height="${bh}" rx="3" fill="rgba(148,163,184,0.06)"/>`;
+      html += `<rect x="${pad.l}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="3" fill="${col}" fill-opacity="${isStar ? "0.95" : "0.75"}" data-tip-title="${esc(r.arm)}" data-tip-body="${esc(tip)}"/>`;
+
+      if (s > 0.002) {
+        const xLo = pad.l + Math.max(0, m - s) * iw;
+        const xHi = pad.l + Math.min(1, m + s) * iw;
+        const ym = y + bh / 2;
+        html += `<line x1="${xLo.toFixed(1)}" y1="${ym.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${ym.toFixed(1)}" stroke="#f8fafc" stroke-width="1.2" stroke-opacity="0.8"/>`;
+      }
+
+      html += `<text x="${pad.l + iw + 7}" y="${y + bh * 0.76}" fill="${isStar ? "#22d3ee" : "#94a3b8"}" font-family="JetBrains Mono,monospace" font-size="8.8" font-weight="${isStar ? "700" : "500"}">${(m * 100).toFixed(1)}%±${(s * 100).toFixed(1)}</text>`;
+    });
+
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = html;
+  };
+
+  /* ------------------------------------------------------------------------
+     10. Phase 4C: TinyStories Gated PPL Bar / Learned Blend-Gate Heatmap (g_h)
+     ------------------------------------------------------------------------ */
+  Charts.renderPhase4TinyStoriesViz = function (svg, data, mode) {
+    if (!svg || !data?.phases) return;
+    const W = 560, H = 290;
+
+    if (mode === "gates") {
+      const tsGates = data.phases.phase4c_gates?.tinystories?.["geo-gate+dense-swiglu[Cl(3,1)]"] || [];
+      const seqGates = data.phases.phase4c_gates?.seq?.["geo-gate[Cl(3,1)] + swiglu@s5_seq"] || [];
+      if (!tsGates.length) return;
+
+      const pad = { l: 54, r: 20, t: 36, b: 36 };
+      let html = `<text x="${pad.l}" y="15" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">Learned Per-Head Blend Gate g_h = σ(γ_h) · Violet &lt;0.45 (Copy) vs Cyan &gt;0.50 (Clifford)</text>`;
+
+      const gateColor = (g) => {
+        if (g < 0.445) return "#818cf8"; // dedicated copy head!
+        if (g < 0.485) return "#64748b"; // slight copy lean
+        if (g < 0.515) return "#38bdf8"; // balanced / active Clifford
+        if (g < 0.55) return "#22d3ee"; // strong Clifford
+        return "#34d399"; // very strong Clifford
+      };
+
+      // Left panel: TinyStories (6 layers × 12 Cl(3,1) multivector heads, grouped in pairs per attn head)
+      const lx = pad.l, ly = pad.t + 10, lw = 315, lh = 178;
+      html += `<text x="${lx}" y="${ly - 7}" fill="#e2e8f0" font-family="Inter,sans-serif" font-size="10.5" font-weight="600">TinyStories LM (6 Layers × 6 Attn Heads)</text>`;
+      const cols = 12;
+      const cw = lw / cols;
+      const rh = lh / tsGates.length;
+      tsGates.forEach((L, ri) => {
+        const y = ly + ri * rh;
+        html += `<text x="${lx - 7}" y="${y + rh * 0.66}" text-anchor="end" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9">L${L.layer}</text>`;
+        L.gates.forEach((g, ci) => {
+          const x = lx + ci * cw;
+          const attnHead = Math.floor(ci / 2);
+          const role = g < 0.445 ? "Dedicated Copy / Induction Head" : g > 0.50 ? "Clifford Composition Head" : "Balanced Hybrid";
+          const tip = `<strong>TinyStories L${L.layer} · Attn Head ${attnHead} (mv ${ci % 2})</strong><br>Gate g_h = <strong>${g.toFixed(3)}</strong><br>Role: <strong>${role}</strong>`;
+          html += `<rect x="${(x + 1.5).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(cw - 3).toFixed(1)}" height="${(rh - 4).toFixed(1)}" rx="3.5" fill="${gateColor(g)}" fill-opacity="0.88" data-tip-title="TinyStories L${L.layer} Head ${attnHead}" data-tip-body="${esc(tip)}"/>`;
+          if (g < 0.445 || g > 0.515) {
+            html += `<text x="${(x + cw / 2).toFixed(1)}" y="${(y + rh * 0.64).toFixed(1)}" text-anchor="middle" fill="#0b1020" font-family="JetBrains Mono,monospace" font-size="7.4" font-weight="700">${g.toFixed(2).slice(1)}</text>`;
+          }
+        });
+        // Subtle separator every 2 mvs (= 1 attention head)
+        for (let ah = 1; ah < 6; ah++) {
+          const sx = lx + ah * 2 * cw;
+          html += `<line x1="${sx.toFixed(1)}" y1="${ly}" x2="${sx.toFixed(1)}" y2="${ly + lh}" stroke="#0b1020" stroke-width="1.6"/>`;
+        }
+      });
+      for (let ah = 0; ah < 6; ah++) {
+        html += `<text x="${(lx + (ah * 2 + 1) * cw).toFixed(1)}" y="${ly + lh + 13}" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono,monospace" font-size="8.2">H${ah}</text>`;
+      }
+
+      // Right panel: S5_seq (3 layers × 4 Cl(3,1) heads — ALL > 0.50!)
+      const rx = lx + lw + 36, rw = W - rx - pad.r;
+      html += `<text x="${rx}" y="${ly - 7}" fill="#22d3ee" font-family="Inter,sans-serif" font-size="10.5" font-weight="600">S₅ Group (All &gt; 0.50)</text>`;
+      if (seqGates.length) {
+        const scw = rw / 4;
+        const srh = lh / seqGates.length;
+        seqGates.forEach((L, ri) => {
+          const y = ly + ri * srh;
+          html += `<text x="${rx - 6}" y="${y + srh * 0.58}" text-anchor="end" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9">L${L.layer}</text>`;
+          L.gates.forEach((g, ci) => {
+            const x = rx + ci * scw;
+            const tip = `<strong>S₅ Seq L${L.layer} · Head ${ci}</strong><br>Gate g_h = <strong>${g.toFixed(3)}</strong><br>Every head pushes &gt;0.50 toward Minkowski composition!`;
+            html += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${(scw - 4).toFixed(1)}" height="${(srh - 8).toFixed(1)}" rx="4" fill="${gateColor(g)}" fill-opacity="0.92" data-tip-title="S₅ Seq L${L.layer} Head ${ci}" data-tip-body="${esc(tip)}"/>`;
+            html += `<text x="${(x + scw / 2).toFixed(1)}" y="${(y + srh * 0.56).toFixed(1)}" text-anchor="middle" fill="#0b1020" font-family="JetBrains Mono,monospace" font-size="8.5" font-weight="700">${g.toFixed(2)}</text>`;
+          });
+        });
+      }
+
+      // Color legend at bottom (compact so it stays well inside W=560)
+      const leg = [
+        ["#818cf8", "<0.44 Copy"],
+        ["#64748b", "0.45–0.48 Hybrid"],
+        ["#38bdf8", "0.49–0.51 Bal."],
+        ["#22d3ee", "0.52–0.55 Cliff."],
+        ["#34d399", ">0.55 Strong"],
+      ];
+      let lgx = 26;
+      leg.forEach(([c, lbl]) => {
+        html += `<rect x="${lgx}" y="${H - 17}" width="9" height="9" rx="2" fill="${c}"/>`;
+        html += `<text x="${lgx + 13}" y="${H - 9}" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="8">${lbl}</text>`;
+        lgx += lbl.length * 5.0 + 22;
+      });
+
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.innerHTML = html;
+      return;
+    }
+
+    // Default mode === "ppl": Phase 4C TinyStories Final Val PPL Horizontal Bar Chart (lower is better!)
+    const summary = data.phases.phase4c_tinystories?.summary || [];
+    if (!summary.length) return;
+    const rows = summary
+      .filter((r) => r.bestValPpl?.mean != null)
+      .slice()
+      .sort((a, b) => a.bestValPpl.mean - b.bestValPpl.mean);
+
+    const pad = { l: 204, r: 98, t: 28, b: 26 };
+    const iw = W - pad.l - pad.r;
+    const ih = H - pad.t - pad.b;
+    const rowH = ih / rows.length;
+    const pMin = 6.26, pMax = 6.46;
+    const xPos = (v) => pad.l + Math.max(0, Math.min(1, (v - pMin) / (pMax - pMin))) * iw;
+
+    const colorFor = (arm) => {
+      if (arm.includes("geo-gate+dense-swiglu[Cl(3,1)]")) return "#22d3ee";
+      if (arm.includes("geo-gate+dense-geoglu[Cl(3,1)]")) return "#38bdf8";
+      if (arm.includes("geo-gate+dense-swiglu[Cl(3,0)]")) return "#34d399";
+      if (arm.includes("diag-res-gate")) return "#a78bfa";
+      if (arm.includes("scrambled")) return "#f59e0b";
+      return "#94a3b8";
+    };
+
+    let html = `<text x="${pad.l}" y="16" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">Phase 4C TinyStories (~3.1M params, 49.2M toks) · Best Val PPL (shorter / lower = better)</text>`;
+    [6.30, 6.34, 6.38, 6.42].forEach((v) => {
+      const gx = xPos(v);
+      html += `<line x1="${gx.toFixed(1)}" y1="${pad.t}" x2="${gx.toFixed(1)}" y2="${H - pad.b}" stroke="rgba(148,163,184,0.13)" stroke-dasharray="2,3"/>`;
+      html += `<text x="${gx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono,monospace" font-size="8.5">${v.toFixed(2)}</text>`;
+    });
+
+    rows.forEach((r, idx) => {
+      const m = r.bestValPpl.mean;
+      const s = r.bestValPpl.std || 0;
+      const y = pad.t + idx * rowH + 4;
+      const bh = Math.max(14, rowH - 8);
+      const bw = Math.max(8, xPos(m) - pad.l);
+      const col = colorFor(r.arm);
+      const isBest = idx === 0;
+      const lbl = r.arm.replace("+dense-", " + ").replace("[Cl(3,0)]", "[3,0]").replace("[Cl(3,1)]", "[3,1]").replace("[Cl(4,0)]", "[4,0]");
+      const stdTxt = s > 0 ? `±${s.toFixed(2)}` : "";
+      const tip = `<strong>${esc(r.arm)}</strong><br>Best Val PPL: <strong>${m.toFixed(2)}${stdTxt}</strong><br>Best Val Loss: <strong>${r.bestValLoss?.mean?.toFixed(4) ?? "—"}</strong><br>Params: <strong>${esc(r.params)}</strong>`;
+
+      html += `<text x="${pad.l - 8}" y="${y + bh * 0.72}" text-anchor="end" fill="${isBest ? "#f8fafc" : "#cbd5e1"}" font-family="JetBrains Mono,monospace" font-size="8.8" font-weight="${isBest ? "700" : "500"}">${esc(lbl)}</text>`;
+      html += `<rect x="${pad.l}" y="${y}" width="${iw}" height="${bh}" rx="4" fill="rgba(148,163,184,0.06)"/>`;
+      html += `<rect x="${pad.l}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="${col}" fill-opacity="${isBest ? "0.95" : "0.78"}" data-tip-title="${esc(lbl)}" data-tip-body="${esc(tip)}"/>`;
+      if (s > 0.002) {
+        const xLo = xPos(m - s), xHi = xPos(m + s), ym = y + bh / 2;
+        html += `<line x1="${xLo.toFixed(1)}" y1="${ym.toFixed(1)}" x2="${xHi.toFixed(1)}" y2="${ym.toFixed(1)}" stroke="#f8fafc" stroke-width="1.3"/>`;
+      }
+      html += `<text x="${pad.l + iw + 8}" y="${y + bh * 0.72}" fill="${isBest ? "#22d3ee" : "#cbd5e1"}" font-family="JetBrains Mono,monospace" font-size="9.2" font-weight="${isBest ? "700" : "500"}">${m.toFixed(2)}${stdTxt}${isBest ? " ★" : ""}</text>`;
+    });
+
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = html;
+  };
+
   global.GDNN_CHARTS = Charts;
 })(window);

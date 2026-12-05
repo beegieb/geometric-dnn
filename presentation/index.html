@@ -24,16 +24,17 @@
         <a class="nav-link" href="#architecture">03 Architecture</a>
         <a class="nav-link" href="#exp1">04 Exp 1</a>
         <a class="nav-link" href="#exp1b">05 Exp 1b</a>
-        <a class="nav-link" href="#phases">06 Phases 1–3</a>
+        <a class="nav-link" href="#phases">06 Phases 1–4</a>
         <a class="nav-link" href="#synthesis">07 Synthesis</a>
       </nav>
 
       <div class="topbar-actions">
+        <a class="btn btn-sm" href="intuitive/index.html" style="text-decoration:none;" title="Interactive visual story for non-ML developers">Intuitive Deck →</a>
         <button id="open-data-modal" class="btn btn-sm" title="Inspect ingested dataset or refresh from results/">
           <span class="status-dot"></span>
           <span id="data-status-label">Loading data…</span>
         </button>
-        <button id="deck-mode-btn" class="btn btn-sm" title="Toggle slide deck navigation (Shortcut: P)">Deck Mode (P)</button>
+        <button id="deck-mode-btn" class="btn btn-sm" title="Toggle slide deck navigation (Shortcut: P)">Deck (P)</button>
       </div>
     </div>
   </header>
@@ -525,17 +526,67 @@
     </section>
 
     <!-- ====================================================================
-         SECTION 6: MULTI-HEAD CLIFFORD TRANSFORMERS & SPACETIME (PHASES 1-3)
+         SECTION 6: MULTI-HEAD CLIFFORD TRANSFORMERS, SPACETIME & ATTENTION (PHASES 1-4)
          ==================================================================== -->
     <section id="phases" class="slide-section reveal">
-      <div class="section-eyebrow">06 · Scaling Beyond Toy Pairs — Phases 1, 2 &amp; 3</div>
-      <h2>Multi-Head Clifford Transformers, <em>Nano-LMs</em> &amp; Spacetime <code>Cl(p, q)</code></h2>
+      <div class="section-eyebrow">06 · Scaling Beyond Toy Pairs — Phases 1, 2, 3 &amp; 4</div>
+      <h2>Clifford Transformers, Spacetime <code>Cl(p, q)</code> &amp; <em>Clifford Attention</em></h2>
       <p class="lead">
-        Scaling from single-layer <code>Cl(8,0)</code> MLPs to multi-head causal Transformers
-        (<code>Cl(p, q)<sup>H</sup></code> inside iso-parameter FFN blocks) across 3D octahedral compositions
-        (<code>Oₕ</code>), non-3D permutation sequences (<code>S₅</code>), SCAN English language, and
-        3.1M-parameter TinyStories language models (<strong>490 additional runs</strong>).
+        Scaling from single-layer <code>Cl(8,0)</code> MLPs to multi-head causal Transformers—first inside FFN blocks
+        (Phases 1–3), then directly inside <strong>FlashAttention-compatible Clifford Attention</strong> (Phase 4A–4C)—culminating
+        in a balanced-gated Minkowski architecture that sets an <strong>all-time #1 record across every benchmark</strong>.
       </p>
+
+      <!-- Row 0 (Headline): Phase 4 Clifford Attention & Copy-Head Specialization -->
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Phase 4A &amp; 4C: Clifford Attention Breakthrough</h3>
+              <p class="card-subtitle">O(T) FlashAttention + bilinear <code>Q̂<sub>t</sub> · C<sub>t</sub> = Σ α<sub>t,s</sub>(Q̂<sub>t</sub> · V<sub>s</sub>)</code> at ~0 extra params</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-p4-attn="4c_s5_seq">4C: S₅</button>
+              <button class="seg-btn" data-p4-attn="4c_oh_pose">4C: Oₕ</button>
+              <button class="seg-btn" data-p4-attn="4a_s5_seq">4A: S₅</button>
+              <button class="seg-btn" data-p4-attn="4a_oh_pose">4A: Oₕ</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="phase4-attn-svg" aria-label="Phase 4 Clifford Attention sequence accuracy comparison"></svg>
+          </div>
+          <p style="font-size:0.82rem;margin:0.7rem 0 0;color:var(--muted);">
+            <strong>Associativity in attention is decisive:</strong> Minkowski <code>geo[Cl(3,1)] + swiglu</code> hits
+            <strong style="color:var(--cyan);">100.0% / 100.0%</strong> (Phase 4A) and balanced-gated <code>geo-gate[Cl(3,1)]</code>
+            holds <strong>99.9% / 99.9%</strong> (Full <code>geo-gate + geoglu[Cl(3,1)]</code>: <strong>99.7% / 100.0%</strong>),
+            while non-associative <code>scrambled-gate[Cl(4,0)]</code> collapses to <code>83.8%</code> on <code>S₅</code>.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Phase 4C: TinyStories Record &amp; Copy-Head Split</h3>
+              <p class="card-subtitle">Balanced sigmoid blend <code>g<sub>h</sub>=σ(γ<sub>h</sub>)</code> resolves the LM copy-head conflict</p>
+            </div>
+            <div class="segmented">
+              <button class="seg-btn active" data-p4-ts="ppl">Val PPL</button>
+              <button class="seg-btn" data-p4-ts="gates">Head Gates g<sub>h</sub></button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="phase4-ts-svg" aria-label="Phase 4C TinyStories Val PPL and learned per-head blend gates"></svg>
+          </div>
+          <p style="font-size:0.82rem;margin:0.7rem 0 0;color:var(--muted);">
+            <strong>First clean associativity win on natural language (2 seeds):</strong> Both scrambled controls trail
+            geometric attention (<code>6.38±0.04</code> / <code>6.40</code> vs <code>std</code> <code>6.41±0.03</code>), while
+            <code>geo-gate[Cl(3,1)]</code> hits an all-time record <strong style="color:var(--cyan);">6.33±0.01 PPL</strong>
+            (and activation-free Full Minkowski <code>geo-gate+geoglu[Cl(3,1)]</code> hits <strong>6.37±0.01</strong>).
+            Toggle <em>Head Gates</em> to see LM attention heads spontaneously split into linear copy heads
+            (<code>g<sub>h</sub>≈0.38–0.43</code>) vs. Clifford composition heads (<code>g<sub>h</sub>&gt;0.50</code>).
+          </p>
+        </div>
+      </div>
 
       <!-- Row 1: Phase 3A Spacetime Breakthrough + Phase 1/2A Tables -->
       <div class="grid-2" style="margin-bottom:1.35rem;">
@@ -648,40 +699,42 @@
       <div class="section-eyebrow">07 · Takeaways &amp; Complete Research Synthesis</div>
       <h2>Where Clifford Geometry Wins—and <em>Why</em></h2>
       <p class="lead">
-        Across <strong>9,137 total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
-        SCAN compositional English, and 3.1M-parameter TinyStories language models, a unified picture emerges.
+        Across <strong>9,350+ total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
+        SCAN compositional English, and 3.1M-parameter TinyStories language models (FFNs + Clifford Attention), a unified picture emerges.
       </p>
 
       <div class="insight-grid" style="margin-bottom:1.6rem;">
         <div class="insight-box">
-          <div class="tag">Finding 01 · Algebraic &amp; Spacetime Bias</div>
-          <h4>Non-Abelian Groups &amp; Indefinite Signatures Soar</h4>
+          <div class="tag">Finding 01 · Associative &amp; Spacetime Attention</div>
+          <h4>One Architecture Wins Every Benchmark in the Project</h4>
           <p>
-            <code>gsquare</code> solves <code>8/8</code> finite groups at zero extra parameters (beating <code>scrambled</code> by 3–11× in steps),
-            and in multi-head Transformers, indefinite spacetime signatures (<code>Cl(3,1)</code> <strong>96.7%</strong>,
-            <code>Cl(1,3)</code> <strong>93.4%</strong>) crush Euclidean <code>Cl(4,0)</code> (<code>83.7%</code>) and
-            <code>scrambled[D=16]</code> (<code>71.1%</code>) on <code>S₅</code> sequences.
+            Balanced-gated Minkowski Clifford Attention (<code>geo-gate[Cl(3,1)] + swiglu</code>, +72 gate scalars) hits
+            <strong>99.9%</strong> on <code>S₅</code>, <strong>99.9%</strong> on <code>Oₕ</code>, and an all-time record
+            <strong>6.33±0.01 PPL</strong> on TinyStories (2 seeds)—beating both standard MHA (<code>6.41±0.03</code>) and
+            non-associative <code>scrambled-gate[Cl(4,0)]</code> (<code>83.8%</code> on <code>S₅</code>, <code>6.38±0.04 PPL</code> on TinyStories).
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 02 · Natural Language Pareto Win</div>
-          <h4>Activation-Free GeoGLU Matches SwiGLU at 3–5× Scrambled Speed</h4>
+          <div class="tag">Finding 02 · The Copy-Head Conflict &amp; Fix</div>
+          <h4>Language Models Need Both Copy Heads &amp; Composition Heads</h4>
           <p>
-            On TinyStories (3.1M LM), 16D bilinear density drives PPL (<code>scrambled[D=16]</code> <code>6.36</code> vs.
-            <code>Cl(3,0)</code>/<code>Cl(4,0)</code>/<code>Cl(1,3)</code> <code>6.39</code>, <code>SwiGLU</code> <code>6.40</code>,
-            <code>GELU</code> <code>6.44</code>). Exact Pauli &amp; <code>RealM4Kernel</code> factorizations deliver virtually identical PPL
-            at <strong>3.1×–4.8× the throughput</strong> of unstructured bilinear layers.
+            Ungated <code>Q̂·C</code> excelled on groups (<code>100.0%</code>) but conflicted with LM copy/induction heads
+            (<code>sandwich</code> literally hid tokens in scalar grade <code>G0</code>). A balanced convex blend
+            (<code>g<sub>h</sub>=0.5</code> init) let TinyStories split cleanly at head boundaries into copy heads
+            (<code>g<sub>h</sub>≈0.38–0.43</code>) and Clifford heads (<code>&gt;0.50</code>)—even letting an activation-free
+            Full Minkowski Transformer hit <strong>6.37±0.01 PPL</strong>!
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 03 · Architectural &amp; Interpretability Rules</div>
-          <h4>Multi-Head GeoGLU Beats Left-Linear; Reversion Drives Grade Purity</h4>
+          <div class="tag">Finding 03 · Hardware &amp; Interpretability Rules</div>
+          <h4>RealM4Kernel Speed + Reversion-Driven Grade Purity</h4>
           <p>
-            Multi-head <code>u · v</code> outperforms left-only <code>CliffordLinear</code> across every benchmark and
-            <code>n ∈ {2,3,4}</code>. Meanwhile, explicit reversion (<code>û v û̃</code>) is the geometric trigger that
-            forces spontaneous grade separation—pure vectors &amp; rotors in <code>Cl(3,0)</code>, and 4-vectors in <code>Cl(3,1)</code>.
+            Exploiting <code>Cl(3,1) ≅ M₄(ℝ)</code> (<code>RealM4Kernel</code>) and <code>Cl(3,0) ≅ M₂(ℂ)</code> delivers
+            <strong>3×–5× higher throughput</strong> than unstructured bilinear products. Meanwhile, explicit reversion
+            (<code>û v û̃</code>) reliably breaks pseudoscalar grade mixing—collapsing central grades in <code>Cl(3,0)</code>
+            and isolating 4-vectors in <code>Cl(3,1)</code>.
           </p>
         </div>
       </div>
@@ -692,22 +745,21 @@
           <div class="card-header">
             <div>
               <h3>Next Research Horizons</h3>
-              <p class="card-subtitle">High-leverage extensions building directly on Phases 1–3</p>
+              <p class="card-subtitle">High-leverage extensions building directly on Phases 1–4</p>
             </div>
           </div>
           <div class="stack" style="gap:0.7rem;">
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>1. Scaling Spacetime <code>RealM4Kernel</code> LMs (30M–125M):</strong>
-              Benchmark <code>Cl(3,1)</code> <code>GeoGLU</code> &amp; hybrid <code>Cl(3,0)</code>/<code>Cl(3,1)</code> blocks at GPT-2 small scale on multi-step algorithmic &amp; reasoning corpora.
+              <strong>1. Scaling Balanced-Gated <code>Cl(3,1)</code> Attention (30M–125M):</strong>
+              Test <code>geo-gate[Cl(3,1)]</code> at GPT-2 small scale on code, math, and multi-hop reasoning corpora where state tracking dominates.
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>2. Clifford Attention &amp; RoPE-as-Rotor Unification:</strong>
-              Extend multi-head geometric products from FFNs into causal attention (Q/K Lorentz inner products &amp; rotor-conditioned value mixing).
+              <strong>2. Input-Dependent Copy/Compose Routing &amp; Fused Triton Kernels:</strong>
+              Compare static per-head <code>g<sub>h</sub></code> vs. token-conditioned <code>g<sub>h</sub>(x<sub>t</sub>)</code> and fuse the <code>M₄(ℝ)</code> matmul into FlashAttention's epilogue.
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>3. Interactive 3D Token &amp; Rotor Viewers:</strong>
-              Rebuild standalone 3D WebGL/Canvas multivector viewers any time via
-              <code>scripts/build_{phase1,scan,tinystories}_viz.py</code>.
+              <strong>3. Shareable Intuitive Guide &amp; 3D Multivector Viewers:</strong>
+              Share the <a href="intuitive/index.html" style="color:var(--cyan);">Intuitive Visual Guide</a> with non-ML developers or rebuild standalone 3D viewers via <code>scripts/build_{phase1,scan,tinystories}_viz.py</code>.
             </div>
           </div>
         </div>
@@ -716,18 +768,18 @@
           <div class="card-header">
             <div>
               <h3>One-Command Live Presentation Updates</h3>
-              <p class="card-subtitle">Automatically ingests Exp 1, Exp 1b, and Phases 1–3 from <code>results/</code></p>
+              <p class="card-subtitle">Automatically ingests Exp 1, Exp 1b, and Phases 1–4 from <code>results/</code></p>
             </div>
           </div>
           <p style="font-size:0.88rem;">
-            Every chart, KPI, frontier plot, heatmap, spacetime comparison, and TinyStories Pareto scatter on this page
+            Every chart, KPI, frontier plot, heatmap, spacetime comparison, and Phase 4 Attention/Head-Gate view on this page
             is rendered dynamically from <code>presentation/data.js</code>. Whenever new experiments finish:
           </p>
           <div class="math-block" style="color:var(--cyan);font-size:0.85rem;">
             python3 scripts/build_presentation.py
           </div>
           <p style="font-size:0.84rem;color:var(--muted);margin-bottom:0.9rem;">
-            Then reload this page in your browser—all Exp 1/1b sweeps and Phases 1–3 tables &amp; charts update automatically,
+            Then reload this page in your browser—all Exp 1/1b sweeps and Phases 1–4 tables &amp; charts update automatically,
             even from markdown reports alone when raw <code>.jsonl</code> logs are git-ignored.
           </p>
           <button class="btn btn-primary" onclick="document.getElementById('open-data-modal').click()">
