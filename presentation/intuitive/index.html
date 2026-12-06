@@ -260,7 +260,7 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>Result: 5-Card Permutation Sequences (S₅)</h3>
+              <h3 id="st-res-title">Result: 5-Card Permutation Sequences (S₅)</h3>
               <p class="sub">Exact same parameter budget (~161K params), 3 fresh seeds</p>
             </div>
             <div class="tabs">
@@ -271,7 +271,7 @@
           <div class="svg-box">
             <svg id="st-results-svg" aria-label="Spacetime signature Transformer benchmark results"></svg>
           </div>
-          <div class="callout indigo" style="margin-bottom:0;">
+          <div id="st-res-callout" class="callout indigo" style="margin-bottom:0;">
             <strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code>)
             crushed 4D Euclidean space (<code>83.7%</code>), standard <code>SwiGLU</code> (<code>82.0%</code>), and 16D Scrambled (<code>71.1%</code>)—jumping
             straight to <strong>96.7%</strong> on 5-card sequences!

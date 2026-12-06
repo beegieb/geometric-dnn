@@ -986,7 +986,7 @@
     };
 
     const subtitle = `${is4C ? "Phase 4C Balanced Gate (g=0.5 init)" : "Phase 4A Clifford Attention"} · ${taskKey === "s5_seq" ? "S₅ Sequences" : "3D Oₕ Pose"} (N=2500, 3 seeds)`;
-    let html = `<text x="${pad.l}" y="14" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">${esc(subtitle)}</text>`;
+    let html = `<text x="12" y="14" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">${esc(subtitle)}</text>`;
 
     [0.25, 0.5, 0.75, 1.0].forEach((g) => {
       const gx = pad.l + g * iw;
@@ -1037,7 +1037,7 @@
       if (!tsGates.length) return;
 
       const pad = { l: 54, r: 20, t: 36, b: 36 };
-      let html = `<text x="${pad.l}" y="15" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">Learned Per-Head Blend Gate g_h = σ(γ_h) · Violet &lt;0.45 (Copy) vs Cyan &gt;0.50 (Clifford)</text>`;
+      let html = `<text x="12" y="15" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.0">Learned Per-Head Blend Gate g_h = σ(γ_h) · Violet &lt;0.45 (Copy) vs Cyan &gt;0.50 (Clifford)</text>`;
 
       const gateColor = (g) => {
         if (g < 0.445) return "#818cf8"; // dedicated copy head!
@@ -1138,7 +1138,7 @@
       return "#94a3b8";
     };
 
-    let html = `<text x="${pad.l}" y="16" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.2">Phase 4C TinyStories (~3.1M params, 49.2M toks) · Best Val PPL (shorter / lower = better)</text>`;
+    let html = `<text x="12" y="16" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.0">Phase 4C TinyStories (~3.1M params, 49.2M toks) · Best Val PPL (lower = better)</text>`;
     [6.30, 6.34, 6.38, 6.42].forEach((v) => {
       const gx = xPos(v);
       html += `<line x1="${gx.toFixed(1)}" y1="${pad.t}" x2="${gx.toFixed(1)}" y2="${H - pad.b}" stroke="rgba(148,163,184,0.13)" stroke-dasharray="2,3"/>`;

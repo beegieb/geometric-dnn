@@ -249,7 +249,7 @@
         const fcy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
         const nView = matVec(totalM, f.normal);
         const detSign = matDet(M) < 0 ? -1 : 1;
-        if (nView[2] * detSign > -0.05) {
+        if (nView[2] * detSign > 0.14) {
           ctx.fillStyle = "#ffffff";
           ctx.font = "700 13px Inter, -apple-system, sans-serif";
           ctx.textAlign = "center";
@@ -922,6 +922,8 @@
     const slider = document.getElementById("st-slider");
     const valEl = document.getElementById("st-val");
     const svg = document.getElementById("st-results-svg");
+    const stTitleEl = document.getElementById("st-res-title");
+    const stCalloutEl = document.getElementById("st-res-callout");
     const tabBtns = Array.from(document.querySelectorAll("[data-st-task]"));
 
     function drawSpacetime() {
@@ -1075,6 +1077,18 @@
     function renderP3Chart() {
       if (!svg) return;
       svg.innerHTML = "";
+      if (stTitleEl) {
+        stTitleEl.textContent =
+          activeTask === "s5_seq"
+            ? "Result: 5-Card Permutation Sequences (S₅)"
+            : "Result: 3D Cube Rotation & Flip Chains (Oₕ)";
+      }
+      if (stCalloutEl) {
+        stCalloutEl.innerHTML =
+          activeTask === "s5_seq"
+            ? `<strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code>) crushed 4D Euclidean space (<code>83.7%</code>), standard <code>SwiGLU</code> (<code>82.0%</code>), and 16D Scrambled (<code>71.1%</code>)—jumping straight to <strong>96.7%</strong> on 5-card sequences!`
+            : `<strong>Honest contrast on 3D Cube Chains (FFN-only):</strong> Indefinite <code>Cl(2,2)</code> (<code>89.9%</code>) and <code>Cl(1,3)</code> (<code>89.8%</code>) still beat 4D Euclidean (<code>81.8%</code>) and <code>SwiGLU</code> (<code>81.4%</code>), while 16D Scrambled (<code>91.8%</code>) slightly leads inside FFNs—until Chapter 5 puts Clifford geometry inside <em>Attention</em>, jumping straight to <strong>99.9%–100.0%</strong>!`;
+      }
       const rows = (DATA.phases && DATA.phases.phase3_seq) || [];
       const picked = rows
         .filter((r) => FRIENDLY_P3[r.arm] && r[activeTask])
@@ -1526,23 +1540,36 @@
         const scram = rows.find((r) => r.arm.includes("scrambled-gate[Cl(4,0)]"));
         const gap = best && scram ? ((best[key].mean - scram[key].mean) * 100).toFixed(1) : "16.1";
 
+        const controlBlock =
+          view === "s5"
+            ? `<div class="card-soft" style="margin-bottom:0.7rem;">
+                <span class="badge-inline badge-indigo">Massive Associativity Gap</span>
+                <div style="font-size:0.88rem;color:var(--ink-2);">
+                  Scrambled Control (16D) actually drops <em>below</em> a standard Transformer
+                  (<code>${scram ? fmtMeanStd(scram[key], 1, true) : "83.8%"}</code> vs <code>${std ? fmtMeanStd(std[key], 1, true) : "92.9%"}</code>) — a <strong>+${gap}%</strong> win
+                  coming purely from consistent geometric chaining!
+                </div>
+              </div>`
+            : `<div class="card-soft" style="margin-bottom:0.7rem;">
+                <span class="badge-inline badge-indigo">Control Group Check (Honest Breakdown)</span>
+                <div style="font-size:0.88rem;color:var(--ink-2);">
+                  On 3D cube chains, cross-coordinate attention lifts both Geometric (<strong>99.9%–100.0%</strong>) and
+                  Scrambled (<code>${scram ? fmtMeanStd(scram[key], 1, true) : "98.5%"}</code>) far above Standard Attention
+                  (<code>${std ? fmtMeanStd(std[key], 1, true) : "82.6%"}</code>)—with Minkowski <code>Cl(3,1)</code> hitting
+                  <strong>100.0% ± 0.1%</strong> at 3×–5× higher speed!
+                </div>
+              </div>`;
+
         notesEl.innerHTML = `
           <div class="card-soft" style="margin-bottom:0.7rem;">
             <span class="badge-inline badge-teal">Near-Perfect Mastery</span>
             <div style="font-size:0.88rem;color:var(--ink-2);">
               <strong>${best ? (SEQ_META[best.arm] || { label: best.arm }).label : "Spacetime Attn"}</strong> hits
               <strong>${best ? fmtMeanStd(best[key], 1, true) : "99.9%"}</strong> across 3 seeds
-              (vs <code>${std ? fmtMeanStd(std[key], 1, true) : "92.6%"}</code> for a standard Transformer).
+              (vs <code>${std ? fmtMeanStd(std[key], 1, true) : "92.9%"}</code> for a standard Transformer).
             </div>
           </div>
-          <div class="card-soft" style="margin-bottom:0.7rem;">
-            <span class="badge-inline badge-indigo">Massive Associativity Gap</span>
-            <div style="font-size:0.88rem;color:var(--ink-2);">
-              Scrambled Control (16D) actually drops <em>below</em> a standard Transformer
-              (<code>${scram ? fmtMeanStd(scram[key], 1, true) : "83.8%"}</code>) — a <strong>+${gap}%</strong> win
-              coming purely from consistent geometric chaining!
-            </div>
-          </div>
+          ${controlBlock}
           <div class="card-soft">
             <span class="badge-inline badge-amber">Zero Extra Layers</span>
             <div style="font-size:0.88rem;color:var(--ink-2);">
