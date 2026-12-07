@@ -438,8 +438,8 @@
           </div>
           <p style="font-size:0.83rem;margin:0.75rem 0 0;">
             Even at fractions where <code>scrambled</code> still manages to generalize, breaking associativity makes
-            optimization <strong>2.2× to 10.9× slower</strong> on non-Abelian groups—for instance,
-            <strong>400 vs. 4,350 steps</strong> on <code>Aff(𝔽₁₁)</code> at 40% training data!
+            optimization <strong>2.0× to 10.9× slower</strong> on non-Abelian groups (<strong>4.5×–10.9×</strong> for
+            <code>d<sub>max</sub> ≥ 3</code>)—for instance, <strong>400 vs. 4,350 steps</strong> on <code>Aff(𝔽₁₁)</code> at 40% training data!
           </p>
         </div>
 
@@ -453,21 +453,21 @@
           <div class="stack" style="gap:0.75rem;">
             <div class="card-subtle" style="border-left:3px solid var(--violet);">
               <strong>Abelian &amp; Dihedral Regime (<code>d<sub>max</sub> ≤ 2</code>):</strong>
-              In <code>ℤ₁₁₃</code> and <code>ℤ₁₁×ℤ₁₁</code>, every irrep is a 1D complex phase <code>e<sup>iωa</sup></code>.
+              In <code>ℤ₁₁₃</code>, <code>ℤ₁₁×ℤ₁₁</code>, and <code>D₆₀</code>, irreps are 1D phases or 2D reflections.
               Coordinate <code>square</code> computes <code>2 aᵢ bᵢ</code> directly without matrix overhead, reaching
-              <strong>17.5%</strong> on <code>modadd</code> and <strong>35%</strong> on <code>z11xz11</code>.
+              <strong>12.5%</strong> on <code>modadd</code>, <strong>17.5%</strong> on <code>z11xz11</code>, and <strong>20%</strong> on <code>d60</code>.
             </div>
             <div class="card-subtle" style="border-left:3px solid var(--rose);">
               <strong>ReLU Collapse Threshold (<code>d<sub>max</sub> ≥ 3</code>):</strong>
               The instant 3×3 or larger non-Abelian matrix irreps appear (<code>z37k3</code>, <code>z29k4</code>,
               <code>z19k6</code>, <code>s5</code>, <code>f110</code>), <code>relu</code> fails completely across all
-              <strong>5/5 groups</strong> even with 50% of the group table!
+              <strong>5/5 groups</strong> even with 40%–50% of the group table!
             </div>
             <div class="card-subtle" style="border-left:3px solid var(--cyan);">
               <strong>Clifford Dominance (<code>S₅</code> &amp; <code>Aff(𝔽₁₁)</code>):</strong>
               For <code>Aff(𝔽₁₁)</code> (a massive 10×10 irrep), both <code>relu</code> and <code>square</code> fail at 50%.
               <code>gsquare</code> naturally embeds the 10×10 irrep inside <code>M₁₆(ℝ)</code>, holding 7/7 seeds down to
-              <strong>35%</strong> (and <strong>25%</strong> on <code>S₅</code>), cleanly outperforming <code>scrambled</code>.
+              <strong>30%</strong> (majority down to <strong>25%</strong>)—and <strong>25%</strong> unanimous / <strong>17.5%</strong> majority on <code>S₅</code>—cleanly outperforming <code>scrambled</code>.
             </div>
           </div>
         </div>

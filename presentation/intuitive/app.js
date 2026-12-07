@@ -637,7 +637,6 @@
         badge: "Order-Blind (Abelian)",
         badgeCls: "badge-indigo",
         desc: "Adding hours on a 113-hour clock. A + B always equals B + A — zero order dependence.",
-        takeaway: "Honest result: Plain x² wins here (needs only 12.5% of the table). Geometric Algebra still solves it cleanly, but you don't need 3D geometry for clock arithmetic!",
       },
       z11xz11: {
         short: "2D Grid",
@@ -646,7 +645,6 @@
         badge: "Order-Blind (Abelian)",
         badgeCls: "badge-indigo",
         desc: "Moving along X and Y on a 2D torus. Going right-then-up equals up-then-right.",
-        takeaway: "Just like Clock Math, order doesn't matter — elementwise x² is slightly more sample-efficient than Geometric Algebra.",
       },
       d60: {
         short: "60-gon",
@@ -654,8 +652,7 @@
         title: "60-Sided Polygon Symmetries (D₆₀)",
         badge: "2D Non-Commutative",
         badgeCls: "badge-amber",
-        desc: "Rotating and flipping a 60-sided polygon. Flip-then-rotate ≠ rotate-then-flip.",
-        takeaway: "The moment flips appear, Geometric Algebra ties for #1 (17.5% data) while standard ReLU starts struggling (needs 35% data — double!).",
+        desc: "Rotating and flipping a 60-sided polygon. Flip-then-rotate ≠ rotate-then-flip (2D symmetry).",
       },
       z37k3: {
         short: "3D Twist",
@@ -664,7 +661,6 @@
         badge: "3D Non-Commutative",
         badgeCls: "badge-teal",
         desc: "Shifting and tripling coordinates around a ring — requires 3D symmetry representations.",
-        takeaway: "Cliff edge! Standard ReLU fails completely (0/7 seeds even at 40% data). Geometric Algebra solves it with just 15% of the data — beating Scrambled too.",
       },
       z29k4: {
         short: "4D Twist",
@@ -673,7 +669,6 @@
         badge: "4D Non-Commutative",
         badgeCls: "badge-teal",
         desc: "Four-way rotational twists over a cyclic ring.",
-        takeaway: "ReLU fails completely. Geometric Algebra solves it at 17.5% data (half the data of x² and well ahead of Scrambled at 22.5%).",
       },
       z19k6: {
         short: "6D Twist",
@@ -682,7 +677,6 @@
         badge: "6D Non-Commutative",
         badgeCls: "badge-teal",
         desc: "Six-fold twists requiring 6-dimensional coupled representations.",
-        takeaway: "ReLU fails completely. Geometric Algebra hits 99% at 17.5% data vs 27.5% for Scrambled and 35% for x².",
       },
       s5: {
         short: "5-Cards",
@@ -691,7 +685,6 @@
         badge: "5D Permutations",
         badgeCls: "badge-teal",
         desc: "Composing any two shuffles of 5 cards (120 possible deck orders). Classic non-commutative reasoning benchmark.",
-        takeaway: "Biggest clarity win: Geometric Algebra needs only 17.5% of pairs (nearly HALF of Scrambled's 30% and x²'s 35%) — while ReLU fails 0/7!",
       },
       f110: {
         short: "10D Twist",
@@ -700,9 +693,58 @@
         badge: "10D Non-Commutative",
         badgeCls: "badge-teal",
         desc: "Our hardest group table — requires coupled 10-dimensional symmetry blocks.",
-        takeaway: "ReLU fails completely. Geometric Algebra reaches 99% at 22.5% data vs 32.5% for Scrambled and 35% for x² — and trains 3×–11× faster than Scrambled.",
       },
     };
+
+    function fmtPct(frac) {
+      if (frac === null || frac === undefined) return "FAILED";
+      return `${(frac * 100).toFixed(1)}%`;
+    }
+
+    function computeSpeedup(entry) {
+      if (!entry || !entry.cells) return null;
+      const gCells = entry.cells.gsquare || {};
+      const sCells = entry.cells.scrambled || {};
+      const sharedFracs = Object.keys(gCells)
+        .filter((fk) => sCells[fk] && gCells[fk].seedsHolding >= 4 && sCells[fk].seedsHolding >= 4 && gCells[fk].heldMedianStep && sCells[fk].heldMedianStep)
+        .sort((a, b) => parseFloat(a) - parseFloat(b));
+      if (!sharedFracs.length) return null;
+      const fk = sharedFracs[0];
+      return {
+        ratio: sCells[fk].heldMedianStep / gCells[fk].heldMedianStep,
+        frac: parseFloat(fk),
+      };
+    }
+
+    function buildWorldTakeaway(taskKey, entry) {
+      if (!entry || !entry.frontier) return "";
+      const fr = entry.frontier;
+      const g = fr.gsquare, sc = fr.scrambled, sq = fr.square, re = fr.relu;
+      const sp = computeSpeedup(entry);
+      const spTxt = sp ? ` and converges <strong>${sp.ratio.toFixed(1)}× faster</strong> in steps than Scrambled` : "";
+
+      if (taskKey === "modadd") {
+        return `Honest result: Plain <code>x²</code> wins here (${fmtPct(sq.majority)}), while Geometric and Scrambled tie at ${fmtPct(g.majority)} (ReLU ${fmtPct(re.majority)}) — you don't need 3D geometry for order-blind clock arithmetic!`;
+      }
+      if (taskKey === "z11xz11") {
+        return `Order-blind 2D wraparound: Plain <code>x²</code> leads (${fmtPct(sq.majority)}), ahead of Scrambled (${fmtPct(sc.majority)}) and ReLU (${fmtPct(re.majority)}). Note: Geometric's strict monotone threshold reads ${fmtPct(g.majority)} due to one noisy validation pick at 35%, even though it solved 7/7 seeds at 30%, 25%, and 20%.`;
+      }
+      if (taskKey === "d60") {
+        return `Still a 2D symmetry (flips + rotations): <code>x²</code> and <code>ReLU</code> both lead at ${fmtPct(sq.majority)}, while Geometric and Scrambled tie at ${fmtPct(g.majority)} (with Geometric training <strong>${sp ? sp.ratio.toFixed(1) : "2.0"}× faster</strong>). The sharp cliff begins at 3D+ worlds next door.`;
+      }
+      if (taskKey === "z37k3" || taskKey === "f110") {
+        const maxP = Math.round((re.maxTried || 0.5) * 100);
+        const lead = taskKey === "z37k3" ? "Cliff edge!" : "Hardest world!";
+        return `${lead} Both <code>ReLU</code> and <code>x²</code> fail completely (even at ${maxP}% data). Geometric Algebra solves it at <strong>${fmtPct(g.majority)}</strong> vs. Scrambled's ${fmtPct(sc.majority)}${spTxt}.`;
+      }
+      if (taskKey === "s5") {
+        const maxP = Math.round((re.maxTried || 0.4) * 100);
+        return `Biggest data-efficiency gap: Geometric Algebra needs only <strong>${fmtPct(g.majority)}</strong> of the table — well ahead of Scrambled (${fmtPct(sc.majority)}) and half of <code>x²</code> (${fmtPct(sq.majority)}), while <code>ReLU</code> fails completely (even at ${maxP}%)${spTxt}.`;
+      }
+      // z29k4, z19k6
+      const maxP = Math.round((re.maxTried || 0.5) * 100);
+      return `<code>ReLU</code> fails completely (even at ${maxP}% data). Geometric Algebra wins at <strong>${fmtPct(g.majority)}</strong> vs. Scrambled (${fmtPct(sc.majority)}) and <code>x²</code> (${fmtPct(sq.majority)})${spTxt}.`;
+    }
 
     const ARM_STYLE = {
       gsquare: { label: "Geometric (Clifford)", color: "#0d9488" },
@@ -737,25 +779,25 @@
 
     function renderSelectedBar() {
       const entry = DATA.fraction[selected];
-      const fw = FRIENDLY_WORLD[selected] || { title: selected, desc: "", badge: "", badgeCls: "badge-teal", takeaway: "" };
+      const fw = FRIENDLY_WORLD[selected] || { title: selected, desc: "", badge: "", badgeCls: "badge-teal" };
       titleEl.textContent = fw.title;
       descEl.textContent = fw.desc;
       badgeEl.textContent = fw.badge;
       badgeEl.className = `badge-inline ${fw.badgeCls}`;
-      takeawayEl.innerHTML = `<strong>What happened:</strong> ${fw.takeaway}`;
+      takeawayEl.innerHTML = `<strong>What happened:</strong> ${buildWorldTakeaway(selected, entry)}`;
 
       barSvg.innerHTML = "";
       const W = 500, H = 200;
       barSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
       const arms = ["gsquare", "scrambled", "square", "relu"].filter((a) => entry && entry.frontier && entry.frontier[a]);
-      const padL = 148, padR = 76, padT = 18, padB = 28;
+      const padL = 148, padR = 70, padT = 18, padB = 28;
       const plotW = W - padL - padR;
-      const maxPct = 45;
+      const maxPct = 55;
       const rowH = (H - padT - padB) / Math.max(1, arms.length);
 
       // Grid lines
-      [0, 10, 20, 30, 40].forEach((p) => {
+      [0, 10, 20, 30, 40, 50].forEach((p) => {
         const x = padL + (p / maxPct) * plotW;
         barSvg.appendChild(el("line", { x1: x, y1: padT - 4, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": p ? "3 3" : "" }));
         barSvg.appendChild(el("text", { x, y: H - 10, "text-anchor": "middle", fill: "#71717a", "font-size": 10, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
@@ -773,7 +815,8 @@
         }, st.label));
 
         if (info.failed || info.majority == null) {
-          const failW = (40 / maxPct) * plotW;
+          const maxTriedPct = Math.round((info.maxTried || 0.5) * 100);
+          const failW = (maxTriedPct / maxPct) * plotW;
           const rect = el("rect", {
             x: padL, y: cy - bh / 2, width: failW, height: bh, rx: 5,
             fill: "rgba(225, 29, 72, 0.12)", stroke: "#e11d48", "stroke-dasharray": "4 3",
@@ -781,8 +824,8 @@
           barSvg.appendChild(rect);
           barSvg.appendChild(el("text", {
             x: padL + failW / 2, y: cy + 4, "text-anchor": "middle",
-            fill: "#e11d48", "font-size": 11, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
-          }, "FAILED (never reached 99%)"));
+            fill: "#e11d48", "font-size": 10.5, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, `FAILED (even at ${maxTriedPct}%)`));
         } else {
           const pct = info.majority * 100;
           const bw = Math.max(4, (pct / maxPct) * plotW);
@@ -807,26 +850,38 @@
 
     function renderFrontier() {
       frontierSvg.innerHTML = "";
-      const W = 520, H = 220;
+      const W = 520, H = 240;
       frontierSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
-      const padL = 44, padR = 16, padT = 28, padB = 42;
+      const padL = 46, padR = 14, padT = 26, padB = 34;
+      const failBandH = 22;
+      const mainTop = padT + failBandH + 8;
       const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
-      const maxPct = 44;
-      const yFor = (pct) => padT + plotH - (pct / maxPct) * plotH;
+      const mainH = H - mainTop - padB;
+      const minPct = 10, maxPct = 52;
+      const yFor = (pct) => mainTop + mainH - ((pct - minPct) / (maxPct - minPct)) * mainH;
 
-      // Legend
-      const arms = ["gsquare", "scrambled", "square", "relu"];
-      arms.forEach((a, idx) => {
+      // Legend (canonical order)
+      const legendArms = ["gsquare", "scrambled", "square", "relu"];
+      legendArms.forEach((a, idx) => {
         const lx = padL + idx * 116;
         frontierSvg.appendChild(el("circle", { cx: lx, cy: 11, r: 4.5, fill: ARM_STYLE[a].color }));
         frontierSvg.appendChild(el("text", { x: lx + 8, y: 15, fill: "#3f3f46", "font-size": 10.5, "font-weight": "600" },
           a === "gsquare" ? "Geometric" : a === "scrambled" ? "Scrambled" : a === "square" ? "Flat x²" : "ReLU"));
       });
 
-      // Y grid
-      [10, 20, 30, 40].forEach((p) => {
+      // Explicit FAILED band at top so 50% valid points never collide with failed X markers
+      frontierSvg.appendChild(el("rect", {
+        x: padL, y: padT, width: plotW, height: failBandH, rx: 5,
+        fill: "rgba(225, 29, 72, 0.06)", stroke: "rgba(225, 29, 72, 0.25)", "stroke-dasharray": "3 3",
+      }));
+      frontierSvg.appendChild(el("text", {
+        x: padL - 6, y: padT + failBandH / 2 + 3.5, "text-anchor": "end",
+        fill: "#e11d48", "font-size": 8.5, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+      }, "FAIL"));
+
+      // Y grid (10% to 50%)
+      [10, 20, 30, 40, 50].forEach((p) => {
         const y = yFor(p);
         frontierSvg.appendChild(el("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#e4e4e7", "stroke-dasharray": "3 3" }));
         frontierSvg.appendChild(el("text", { x: padL - 6, y: y + 3.5, "text-anchor": "end", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
@@ -839,13 +894,13 @@
         const cx = padL + i * colW + colW / 2;
         if (t === selected) {
           frontierSvg.appendChild(el("rect", {
-            x: padL + i * colW + 2, y: padT - 2, width: colW - 4, height: plotH + 4,
+            x: padL + i * colW + 2, y: padT - 2, width: colW - 4, height: H - padT - padB + 4,
             rx: 6, fill: "rgba(13, 148, 136, 0.09)", stroke: "rgba(13, 148, 136, 0.35)",
           }));
         }
         const fw = FRIENDLY_WORLD[t] || { short: t };
         const lbl = el("text", {
-          x: cx, y: H - 18, "text-anchor": "middle",
+          x: cx, y: H - 12, "text-anchor": "middle",
           fill: t === selected ? "#0d9488" : "#52525b",
           "font-size": 10, "font-weight": t === selected ? "700" : "600",
         }, fw.short);
@@ -854,23 +909,28 @@
         frontierSvg.appendChild(lbl);
       });
 
-      // Lines + points per arm
-      arms.forEach((a) => {
+      // Draw back-to-front so Geometric (gsquare) is always on top, and apply small x-jitter so ties never hide each other!
+      const drawArms = ["relu", "square", "scrambled", "gsquare"];
+      const JITTER = { relu: -6.5, square: -2.2, scrambled: 2.2, gsquare: 6.5 };
+
+      drawArms.forEach((a) => {
+        const dx = JITTER[a] || 0;
         const pts = [];
         order.forEach((t, i) => {
           const info = DATA.fraction[t] && DATA.fraction[t].frontier && DATA.fraction[t].frontier[a];
-          const cx = padL + i * colW + colW / 2;
+          const cx = padL + i * colW + colW / 2 + dx;
           if (!info || info.failed || info.majority == null) {
             pts.push(null);
-            // Draw red X at top for failed
-            const fy = yFor(42);
+            const maxTriedPct = Math.round(((info && info.maxTried) || 0.5) * 100);
+            const fy = padT + failBandH / 2;
             const g = el("g", { style: "cursor:pointer" });
-            g.appendChild(el("line", { x1: cx - 4, y1: fy - 4, x2: cx + 4, y2: fy + 4, stroke: ARM_STYLE[a].color, "stroke-width": 2 }));
-            g.appendChild(el("line", { x1: cx + 4, y1: fy - 4, x2: cx - 4, y2: fy + 4, stroke: ARM_STYLE[a].color, "stroke-width": 2 }));
+            g.appendChild(el("line", { x1: cx - 3.6, y1: fy - 3.6, x2: cx + 3.6, y2: fy + 3.6, stroke: ARM_STYLE[a].color, "stroke-width": 2, "stroke-linecap": "round" }));
+            g.appendChild(el("line", { x1: cx + 3.6, y1: fy - 3.6, x2: cx - 3.6, y2: fy + 3.6, stroke: ARM_STYLE[a].color, "stroke-width": 2, "stroke-linecap": "round" }));
             g.addEventListener("mousemove", (e) =>
-              showTip(e, `${ARM_STYLE[a].label} · ${(FRIENDLY_WORLD[t] || { title: t }).title}`, `<strong>Failed</strong> — never reached 99% accuracy even at 40% training data.`)
+              showTip(e, `${ARM_STYLE[a].label} · ${(FRIENDLY_WORLD[t] || { title: t }).title}`, `<strong>Failed</strong> — never reached 99% accuracy even at ${maxTriedPct}% training data.`)
             );
             g.addEventListener("mouseleave", hideTip);
+            g.addEventListener("click", () => { selected = t; renderStrip(); renderSelectedBar(); renderFrontier(); });
             frontierSvg.appendChild(g);
           } else {
             pts.push([cx, yFor(info.majority * 100), info.majority * 100, t]);
@@ -895,7 +955,7 @@
         for (const p of pts) {
           if (!p) continue;
           const dot = el("circle", {
-            cx: p[0], cy: p[1], r: a === "gsquare" ? 4.8 : 3.6,
+            cx: p[0], cy: p[1], r: a === "gsquare" ? 4.8 : 3.8,
             fill: ARM_STYLE[a].color, stroke: "#ffffff", "stroke-width": 1.3,
           });
           dot.style.cursor = "pointer";
@@ -1083,16 +1143,22 @@
             ? "Result: 5-Card Permutation Sequences (S₅)"
             : "Result: 3D Cube Rotation & Flip Chains (Oₕ)";
       }
-      if (stCalloutEl) {
-        stCalloutEl.innerHTML =
-          activeTask === "s5_seq"
-            ? `<strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code>) crushed 4D Euclidean space (<code>83.7%</code>), standard <code>SwiGLU</code> (<code>82.0%</code>), and 16D Scrambled (<code>71.1%</code>)—jumping straight to <strong>96.7%</strong> on 5-card sequences!`
-            : `<strong>Honest contrast on 3D Cube Chains (FFN-only):</strong> Indefinite <code>Cl(2,2)</code> (<code>89.9%</code>) and <code>Cl(1,3)</code> (<code>89.8%</code>) still beat 4D Euclidean (<code>81.8%</code>) and <code>SwiGLU</code> (<code>81.4%</code>), while 16D Scrambled (<code>91.8%</code>) slightly leads inside FFNs—until Chapter 5 puts Clifford geometry inside <em>Attention</em>, jumping straight to <strong>99.9%–100.0%</strong>!`;
-      }
       const rows = (DATA.phases && DATA.phases.phase3_seq) || [];
       const picked = rows
         .filter((r) => FRIENDLY_P3[r.arm] && r[activeTask])
         .sort((a, b) => b[activeTask].mean - a[activeTask].mean);
+
+      const valOf = (armName) => {
+        const hit = rows.find((r) => r.arm === armName && r[activeTask]);
+        return hit ? `${(hit[activeTask].mean * 100).toFixed(1)}%` : "—";
+      };
+
+      if (stCalloutEl) {
+        stCalloutEl.innerHTML =
+          activeTask === "s5_seq"
+            ? `<strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code> <strong>${valOf("geoglu[Cl(3,1) M4(R)]")}</strong>, <code>Cl(1,3)</code> <code>${valOf("geoglu[Cl(1,3) M2(H)]")}</code>, <code>Cl(2,2)</code> <code>${valOf("geoglu[Cl(2,2) M4(R)]")}</code>) crushed 4D Euclidean space (<code>${valOf("geoglu[Cl(4,0) M2(H)]")}</code>), standard <code>SwiGLU</code> (<code>${valOf("dense-swiglu")}</code>), and 16D Scrambled (<code>${valOf("scrambled[D=16]")}</code>)!`
+            : `<strong>Honest contrast on 3D Cube Chains (FFN-only):</strong> Indefinite <code>Cl(2,2)</code> (<code>${valOf("geoglu[Cl(2,2) M4(R)]")}</code>) and <code>Cl(1,3)</code> (<code>${valOf("geoglu[Cl(1,3) M2(H)]")}</code>) still beat 4D Euclidean (<code>${valOf("geoglu[Cl(4,0) M2(H)]")}</code>) and standard <code>SwiGLU</code> (<code>${valOf("dense-swiglu")}</code>), while 16D Scrambled (<code>${valOf("scrambled[D=16]")}</code>) slightly leads inside FFNs—until Chapter 5 puts Clifford geometry inside <em>Attention</em>, jumping straight to <strong>99.9%–100.0%</strong>!`;
+      }
 
       const W = 520, H = 235;
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -1456,23 +1522,24 @@
 
         const best = rows[0];
         const std = rows.find((r) => r.arm.startsWith("std+"));
-        const scram = rows.find((r) => r.arm.includes("scrambled-gate") && r.arm.includes("4,0"));
+        const scram16 = rows.find((r) => r.arm.includes("scrambled-gate") && r.arm.includes("4,0"));
+        const scram8 = rows.find((r) => r.arm.includes("scrambled-gate") && r.arm.includes("3,0"));
         const fullCl = rows.find((r) => r.arm.includes("dense-geoglu"));
         notesEl.innerHTML = `
           <div class="card-soft" style="margin-bottom:0.7rem;">
             <span class="badge-inline badge-teal">Winner</span>
             <div style="font-size:0.88rem;color:var(--ink-2);">
               <strong>${best ? (TS_META[best.arm] || { label: best.arm }).label : "Spacetime Cl(3,1)"}</strong> reached
-              <strong>${best ? fmtMeanStd(best.bestValPpl, 2) : "6.34"} PPL</strong> — beating standard SwiGLU
-              (<code>${std ? fmtMeanStd(std.bestValPpl, 2) : "6.39"}</code>) at the exact same 3.1M parameter budget.
+              <strong>${best ? fmtMeanStd(best.bestValPpl, 2) : "6.33"} PPL</strong> — beating standard SwiGLU
+              (<code>${std ? fmtMeanStd(std.bestValPpl, 2) : "6.41"}</code>) at the exact same 3.1M parameter budget.
             </div>
           </div>
           <div class="card-soft" style="margin-bottom:0.7rem;">
             <span class="badge-inline badge-indigo">Lie-Detector Control Check</span>
             <div style="font-size:0.88rem;color:var(--ink-2);">
-              <strong>PASSED!</strong> Both Scrambled controls (<code>${scram ? fmtMeanStd(scram.bestValPpl, 2) : "6.40"}</code>)
+              <strong>PASSED!</strong> Both Scrambled controls (16D: <code>${scram16 ? fmtMeanStd(scram16.bestValPpl, 2) : "6.38"}</code>, 8D: <code>${scram8 ? fmtMeanStd(scram8.bestValPpl, 2) : "6.40"}</code>)
               trailed ALL three Geometric models — proving true algebraic consistency helps even on natural English.
-              And <strong>Full Spacetime</strong> (<code>${fullCl ? fmtMeanStd(fullCl.bestValPpl, 2) : "6.36"}</code>) runs with <strong>zero ReLU/GELU/SiLU</strong>!
+              And <strong>Full Spacetime</strong> (<code>${fullCl ? fmtMeanStd(fullCl.bestValPpl, 2) : "6.37"}</code>) runs with <strong>zero ReLU/GELU/SiLU</strong>!
             </div>
           </div>
           <div class="card-soft">

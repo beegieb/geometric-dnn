@@ -511,8 +511,8 @@
     const mainTop = pad.t + failBandH + 14;
     const mainH = ih - failBandH - 14;
 
-    // Y range for generalizing fractions: 0.15 (bottom, best) to 0.52 (top, worst)
-    const minF = 0.14, maxF = 0.53;
+    // Y range for generalizing fractions: 0.11 (bottom, best) to 0.53 (top, worst)
+    const minF = 0.11, maxF = 0.53;
     const yOf = (f) => mainTop + mainH - ((f - minF) / (maxF - minF)) * mainH;
     const xOf = (idx) => pad.l + (tasks.length === 1 ? iw / 2 : (idx / (tasks.length - 1)) * iw);
 
@@ -534,10 +534,11 @@
     html += `<text x="${pad.l}" y="${pad.t + 16}" fill="#fb7185" font-family="JetBrains Mono,monospace" font-size="9.5" font-weight="600">DID NOT GENERALIZE AT LARGEST FRACTION TRIED (✕ = FAILED)</text>`;
 
     // Horizontal fraction gridlines
-    [0.175, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5].forEach((f) => {
+    [0.125, 0.175, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5].forEach((f) => {
       const y = yOf(f);
+      const lbl = f === 0.125 ? "12.5%" : f === 0.175 ? "17.5%" : `${Math.round(f * 100)}%`;
       html += `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3,4"/>`;
-      html += `<text x="${pad.l - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="10">${Math.round(f * 100)}%</text>`;
+      html += `<text x="${pad.l - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#7c8ea8" font-family="JetBrains Mono,monospace" font-size="9.5">${lbl}</text>`;
     });
 
     // Vertical group columns & labels
