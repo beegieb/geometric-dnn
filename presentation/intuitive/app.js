@@ -1,6 +1,6 @@
 /* ==========================================================================
    geometric-dnn — Intuitive Interactive Guide (app.js)
-   Zero-dependency interactive visualizations powered live by ../data.js
+   Zero-dependency interactive visualizations powered live by ./data.js
    ========================================================================== */
 
 (function () {

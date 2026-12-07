@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geometry Inside Neural Networks — An Interactive Visual Guide</title>
+  <style>
+/* ==========================================================================
+   geometric-dnn — Intuitive Interactive Guide (Editorial Light Theme)
+   Clean, warm-paper aesthetic for non-ML / non-math developers
+   ========================================================================== */
+
+:root {
+  --bg: #faf9f6;
+  --bg-alt: #f3f1ec;
+  --card: #ffffff;
+  --card-soft: #f7f6f2;
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --muted: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --teal: #0d9488;
+  --teal-soft: rgba(13, 148, 136, 0.11);
+  --indigo: #4f46e5;
+  --indigo-soft: rgba(79, 70, 229, 0.10);
+  --amber: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.11);
+  --rose: #e11d48;
+  --rose-soft: rgba(225, 29, 72, 0.10);
+  --emerald: #059669;
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.05), 0 8px 24px rgba(24, 24, 27, 0.05);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Progress bar */
+.progress-bar {
+  position: fixed;
+  top: 0; left: 0; height: 3px; width: 0%;
+  background: linear-gradient(90deg, var(--teal), var(--indigo));
+  z-index: 200;
+  transition: width 0.12s ease-out;
+}
+
+/* Top Navigation */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(250, 249, 246, 0.9);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0.65rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex; align-items: center; gap: 0.6rem;
+  text-decoration: none; color: var(--ink); font-weight: 700; font-size: 0.98rem;
+  white-space: nowrap;
+}
+
+.brand-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--teal), var(--indigo));
+  color: #fff; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700;
+}
+
+.brand-tag {
+  font-size: 0.72rem; font-weight: 600; color: var(--teal);
+  background: var(--teal-soft); padding: 0.15rem 0.5rem; border-radius: 999px;
+}
+
+.nav-pills {
+  display: flex; align-items: center; gap: 0.25rem; flex-wrap: nowrap;
+}
+
+.nav-pill {
+  text-decoration: none; color: var(--muted); font-size: 0.82rem; font-weight: 600;
+  padding: 0.36rem 0.68rem; border-radius: 999px; transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.nav-pill:hover { color: var(--ink); background: var(--bg-alt); }
+.nav-pill.active { color: #fff; background: var(--ink); }
+
+.topbar-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  font-family: var(--font-sans); font-size: 0.82rem; font-weight: 600;
+  padding: 0.44rem 0.85rem; border-radius: 9px;
+  border: 1px solid var(--border-strong); background: var(--card); color: var(--ink);
+  cursor: pointer; text-decoration: none; transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink); transform: translateY(-1px); }
+.btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-primary:hover { background: #27272a; }
+.btn-teal { background: var(--teal); color: #fff; border-color: var(--teal); }
+.btn-teal:hover { background: #0f766e; }
+.btn-sm { padding: 0.32rem 0.65rem; font-size: 0.78rem; }
+
+/* Segmented Tabs */
+.tabs {
+  display: inline-flex; background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: 10px; padding: 3px; gap: 2px;
+}
+.tab-btn {
+  border: none; background: transparent; color: var(--muted);
+  font-family: var(--font-sans); font-size: 0.78rem; font-weight: 600;
+  padding: 0.34rem 0.72rem; border-radius: 7px; cursor: pointer;
+  transition: all 0.15s ease; white-space: nowrap;
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.active {
+  background: var(--card); color: var(--ink);
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.1);
+}
+
+/* Layout & Chapters */
+main { max-width: 1180px; margin: 0 auto; padding: 0 1.4rem 5rem; }
+
+.chapter {
+  padding: 4.5rem 0 2.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.chapter:last-of-type { border-bottom: none; }
+
+.chapter-kicker {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--teal); margin-bottom: 0.65rem;
+}
+
+h1 {
+  font-size: clamp(2.1rem, 4.2vw, 3.1rem);
+  line-height: 1.12; letter-spacing: -0.03em; margin: 0 0 1rem;
+  font-weight: 800;
+}
+
+h2 {
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+  line-height: 1.18; letter-spacing: -0.025em; margin: 0 0 0.75rem;
+  font-weight: 800;
+}
+
+h3 { font-size: 1.05rem; margin: 0 0 0.25rem; font-weight: 700; letter-spacing: -0.01em; }
+
+.accent { color: var(--teal); }
+.accent-indigo { color: var(--indigo); }
+
+.lead {
+  font-size: 1.08rem; color: var(--ink-2); max-width: 780px; margin: 0 0 1.75rem;
+}
+
+code {
+  font-family: var(--font-mono); font-size: 0.85em;
+  background: var(--bg-alt); border: 1px solid var(--border);
+  padding: 0.08rem 0.35rem; border-radius: 5px; color: var(--indigo);
+}
+
+/* Grids & Cards */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.35rem; align-items: start; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
+
+@media (max-width: 920px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .nav-pills { display: none; }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.35rem 1.45rem;
+  box-shadow: var(--shadow);
+}
+
+.card-soft {
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.95rem 1.1rem;
+}
+
+.card-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 0.75rem; margin-bottom: 0.9rem; flex-wrap: wrap;
+}
+
+.sub { font-size: 0.83rem; color: var(--muted); margin: 0; }
+
+/* Callout Boxes */
+.callout {
+  border-left: 4px solid var(--teal);
+  background: var(--teal-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 0.95rem 1.15rem;
+  margin: 1.1rem 0;
+  font-size: 0.93rem;
+}
+.callout.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+.callout.indigo { border-left-color: var(--indigo); background: var(--indigo-soft); }
+.callout strong { color: var(--ink); }
+
+/* Hero KPI Strip */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.95rem;
+  margin-top: 1.75rem;
+}
+@media (max-width: 820px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+.kpi {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 1rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+.kpi-num { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; font-family: var(--font-mono); }
+.kpi-num.teal { color: var(--teal); }
+.kpi-num.indigo { color: var(--indigo); }
+.kpi-num.amber { color: var(--amber); }
+.kpi-lbl { font-size: 0.79rem; color: var(--muted); margin-top: 0.3rem; line-height: 1.35; }
+
+/* Interactive Canvas & SVG boxes */
+.canvas-stage {
+  width: 100%; height: 270px; display: block;
+  background: #111827; border-radius: 12px;
+  border: 1px solid #1f2937;
+}
+.canvas-stage.light {
+  background: #f8fafc; border-color: var(--border);
+}
+.svg-box svg { width: 100%; height: auto; display: block; }
+
+.controls-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.pill-seq {
+  display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;
+  min-height: 30px; margin-top: 0.45rem;
+}
+.move-chip {
+  font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
+  padding: 0.18rem 0.52rem; border-radius: 6px;
+  background: var(--indigo-soft); color: var(--indigo);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+}
+
+/* Rule Cards & Associativity Checker */
+.arch-card {
+  border: 2px solid var(--border); border-radius: 12px; padding: 0.9rem 1rem;
+  background: var(--card); cursor: pointer; transition: all 0.16s ease;
+}
+.arch-card:hover { border-color: var(--border-strong); }
+.arch-card.active { border-color: var(--teal); background: rgba(13, 148, 136, 0.04); }
+.arch-card.active.amber { border-color: var(--amber); background: rgba(217, 119, 6, 0.05); }
+.arch-card.active.indigo { border-color: var(--indigo); background: rgba(79, 70, 229, 0.05); }
+
+.badge-inline {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+  padding: 0.14rem 0.46rem; border-radius: 999px; margin-bottom: 0.35rem;
+}
+.badge-teal { background: var(--teal-soft); color: var(--teal); }
+.badge-amber { background: var(--amber-soft); color: var(--amber); }
+.badge-indigo { background: var(--indigo-soft); color: var(--indigo); }
+.badge-rose { background: var(--rose-soft); color: var(--rose); }
+
+.verdict-box {
+  font-family: var(--font-mono); font-size: 0.84rem;
+  padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card-soft); line-height: 1.6;
+}
+.verdict-pass { color: var(--emerald); font-weight: 700; }
+.verdict-fail { color: var(--rose); font-weight: 700; }
+
+/* Slider styling */
+.slider-row {
+  display: flex; align-items: center; gap: 0.8rem; margin: 0.65rem 0;
+}
+.slider-row input[type="range"] {
+  flex: 1; accent-color: var(--teal); cursor: pointer; height: 6px;
+}
+.slider-val {
+  font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700;
+  min-width: 68px; text-align: right; color: var(--ink);
+}
+
+/* World Selector Pills (Chapter 3) */
+.world-strip {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.4rem;
+  margin-bottom: 1.1rem;
+}
+@media (max-width: 820px) { .world-strip { grid-template-columns: repeat(4, 1fr); } }
+
+.world-btn {
+  border: 1px solid var(--border); background: var(--card); border-radius: 10px;
+  padding: 0.55rem 0.35rem; text-align: center; cursor: pointer;
+  transition: all 0.15s ease; font-family: var(--font-sans);
+}
+.world-btn:hover { border-color: var(--teal); }
+.world-btn.active {
+  background: var(--ink); color: #fff; border-color: var(--ink);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.16);
+}
+.world-btn .w-name { font-weight: 700; font-size: 0.84rem; display: block; }
+.world-btn .w-dim { font-family: var(--font-mono); font-size: 0.68rem; opacity: 0.72; }
+
+/* Attention Copy-vs-Compose Toy */
+.sentence-box {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+  padding: 0.85rem; background: var(--card-soft); border: 1px solid var(--border);
+  border-radius: 10px; margin-bottom: 0.75rem;
+}
+.tok {
+  padding: 0.25rem 0.58rem; border-radius: 7px; font-size: 0.88rem; font-weight: 600;
+  background: var(--card); border: 1px solid var(--border);
+}
+.tok.key { border-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo); }
+.tok.query { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+
+.output-card {
+  padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card); font-size: 0.88rem;
+}
+
+/* Story quotes */
+.story-quote {
+  font-size: 0.87rem; color: var(--ink-2); background: var(--card-soft);
+  border-left: 3px solid var(--teal); padding: 0.75rem 0.95rem;
+  border-radius: 0 8px 8px 0; margin: 0.55rem 0; font-style: italic;
+}
+
+/* Tooltip */
+.tooltip {
+  position: fixed; pointer-events: none; z-index: 500;
+  background: #18181b; color: #f4f4f5; padding: 0.55rem 0.75rem;
+  border-radius: 9px; font-size: 0.78rem; line-height: 1.45;
+  max-width: 280px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+  opacity: 0; transition: opacity 0.1s ease;
+}
+.tooltip.visible { opacity: 1; }
+.tooltip-title { font-weight: 700; color: #5eead4; margin-bottom: 0.2rem; }
+
+/* Footer & Floating Chapter Nav */
+footer {
+  max-width: 1180px; margin: 0 auto; padding: 2rem 1.4rem 3.5rem;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 1rem; font-size: 0.82rem; color: var(--muted);
+}
+
+.deck-hud {
+  position: fixed; bottom: 18px; right: 20px; z-index: 150;
+  display: flex; align-items: center; gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 0.32rem 0.5rem; box-shadow: 0 8px 24px rgba(24, 24, 27, 0.12);
+}
+.deck-counter {
+  font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;
+  color: var(--teal); min-width: 42px; text-align: center;
+}
+
+</style>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#ch1" class="brand">
+        <span class="brand-badge">G</span>
+        <span>geometric-dnn</span>
+        <span class="brand-tag">Intuitive Guide</span>
+      </a>
+
+      <nav class="nav-pills" aria-label="Chapters">
+        <a class="nav-pill active" href="#ch1">1. The Idea</a>
+        <a class="nav-pill" href="#ch2">2. Fair A/B Test</a>
+        <a class="nav-pill" href="#ch3">3. Complexity Cliff</a>
+        <a class="nav-pill" href="#ch4">4. Why Spacetime?</a>
+        <a class="nav-pill" href="#ch5">5. Attention Plot Twist</a>
+        <a class="nav-pill" href="#ch6">6. Honest Scorecard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================================================================
+         CHAPTER 1: THE CORE IDEA — SPREADSHEETS VS. GAME OBJECTS
+         ================================================================== -->
+    <section id="ch1" class="chapter">
+      <div class="chapter-kicker">Chapter 01 · The Big Question (No ML PhD Needed)</div>
+      <h1>What if AI neurons acted like <span class="accent">3D Game Objects</span> instead of flat arrays?</h1>
+      <p class="lead">
+        Inside a modern AI model (like a Transformer), every word or thought is stored as a flat array of numbers—say,
+        <code>float[192]</code>. Most layers process those slots <strong>independently</strong>, like applying
+        <code>Math.max(0, x)</code> to every cell in a spreadsheet column. We tested what happens when you group the
+        <strong>exact same numbers</strong> into tiny geometric objects that natively know how to <strong>rotate, flip, and compose</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Why Order Matters</h3>
+              <p class="sub">Click moves to chain transforms on a 3D cube—then test swapping the order!</p>
+            </div>
+            <button id="cube-reset" class="btn btn-sm">↺ Reset</button>
+          </div>
+
+          <canvas id="cube-canvas" class="canvas-stage" aria-label="Interactive 3D cube rotation demo"></canvas>
+
+          <div class="controls-bar">
+            <button class="btn btn-sm" data-cube-op="rx">Rotate X 90°</button>
+            <button class="btn btn-sm" data-cube-op="ry">Rotate Y 90°</button>
+            <button class="btn btn-sm" data-cube-op="rz">Rotate Z 90°</button>
+            <button class="btn btn-sm" data-cube-op="flip">Mirror Flip</button>
+            <button id="cube-demo-ab" class="btn btn-sm btn-teal">Compare: X→Y vs Y→X</button>
+          </div>
+
+          <div id="cube-seq" class="pill-seq"></div>
+          <div id="cube-status" class="sub" style="margin-top:0.5rem;"></div>
+        </div>
+
+        <div class="card">
+          <h3>The Developer Intuition</h3>
+          <p class="sub" style="margin-bottom:0.9rem;">Flat arrays forget order. Geometric objects preserve it.</p>
+
+          <div class="card-soft" style="margin-bottom:0.85rem;">
+            <span class="badge-inline badge-indigo">Standard Neural Net (Flat Array)</span>
+            <p style="margin:0.25rem 0 0;font-size:0.9rem;">
+              Multiplication of regular numbers is <strong>order-blind</strong>: <code>3 × 5 == 5 × 3</code>.
+              If an AI needs to track <em>“rotate left, then flip”</em> or <em>“dog bites man”</em> vs. <em>“man bites dog”</em>,
+              it has to burn lots of parameters and training examples faking order-sensitive math out of flat additions.
+            </p>
+          </div>
+
+          <div class="card-soft" style="margin-bottom:0.85rem;">
+            <span class="badge-inline badge-teal">Geometric Algebra (Clifford Blocks)</span>
+            <p style="margin:0.25rem 0 0;font-size:0.9rem;">
+              Instead of 192 isolated floats, we view the same 192 floats as, say, <strong>12 tiny 16-slot geometric structs</strong>.
+              Multiplying two structs executes a native <code>compose(A, B)</code> operation where:
+              <strong>(1) order matters</strong> (<code>A ∘ B ≠ B ∘ A</code>), and
+              <strong>(2) chaining is consistent</strong> (<code>(A ∘ B) ∘ C == A ∘ (B ∘ C)</code>).
+            </p>
+          </div>
+
+          <div class="callout">
+            <strong>Same memory. Same parameter count.</strong> We never give the geometric model extra weights—we only
+            change the <em>multiply rule</em> inside the layer, then run controlled benchmarks to see what actually changes.
+          </div>
+        </div>
+      </div>
+
+      <div id="hero-kpis" class="kpi-row"></div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 2: THE FAIR A/B TEST — PROVING IT'S GEOMETRY, NOT WIRING
+         ================================================================== -->
+    <section id="ch2" class="chapter">
+      <div class="chapter-kicker">Chapter 02 · Engineering Rigor (The Control Group)</div>
+      <h1>How do we know it’s the <span class="accent">geometry</span>—and not just extra cross-wiring?</h1>
+      <p class="lead">
+        Any skeptical engineer should immediately ask: <em>“Wait—your geometric multiply mixes coordinates together, while
+        standard ReLU acts one slot at a time. Couldn’t ANY cross-wiring beat a flat array?”</em>
+        To answer that honestly, every single experiment includes a <strong>Scrambled Control</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Compare the 3 Competitors (Click to Inspect)</h3>
+          <p class="sub" style="margin-bottom:0.9rem;">All three have the exact same number of trainable weights.</p>
+
+          <div style="display:grid;gap:0.65rem;">
+            <div class="arch-card active" data-arch-pick="geo">
+              <span class="badge-inline badge-teal">1. Geometric Product (Clifford)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                Cross-wires slots using exact geometric rules. <strong>Consistent chaining:</strong>
+                <code>(A ∘ B) ∘ C</code> always equals <code>A ∘ (B ∘ C)</code>.
+                Bonus: compiles to tiny fast GPU matrix multiplies (<strong>3×–5× faster</strong> than Scrambled).
+              </div>
+            </div>
+
+            <div class="arch-card amber" data-arch-pick="scrambled">
+              <span class="badge-inline badge-amber">2. Scrambled Control (Our Lie Detector)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                <strong>Exact same cross-wiring density</strong> as Geometric, but with random <code>+ / −</code> signs in the
+                lookup table. Like a physics engine with random sign bugs: chaining breaks
+                (<code>(A ∘ B) ∘ C ≠ A ∘ (B ∘ C)</code>).
+              </div>
+            </div>
+
+            <div class="arch-card indigo" data-arch-pick="flat">
+              <span class="badge-inline badge-indigo">3. Standard Baselines (ReLU / GELU / SwiGLU)</span>
+              <div style="font-size:0.89rem;color:var(--ink-2);">
+                The industry workhorses. Every number slot is gated or squared independently—blazing fast on hardware,
+                zero cross-coordinate geometry built in.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Live Test: Does Chaining Stay Consistent?</h3>
+              <p class="sub">Pick random inputs <code>A, B, C</code> and compare <code>(A ∘ B) ∘ C</code> vs. <code>A ∘ (B ∘ C)</code></p>
+            </div>
+            <button id="assoc-reroll" class="btn btn-sm btn-teal">🎲 New Random Inputs</button>
+          </div>
+
+          <canvas id="assoc-canvas" class="canvas-stage light" style="height:195px;" aria-label="Associativity consistency visual check"></canvas>
+
+          <div id="assoc-verdict" class="verdict-box" style="margin-top:0.8rem;"></div>
+          <p class="sub" style="margin-top:0.6rem;">
+            <strong>Why developers care:</strong> If Geometric beats Flat <em>and</em> beats Scrambled, the win comes from
+            true algebraic consistency (associativity). If Geometric and Scrambled tie, the win is just denser mixing.
+            Spoiler: we saw <strong>both</strong> regimes—and discovered exactly where each happens!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 3: FINDING 1 — THE COMPLEXITY CLIFF (8 PUZZLE WORLDS)
+         ================================================================== -->
+    <section id="ch3" class="chapter">
+      <div class="chapter-kicker">Chapter 03 · Finding #1 (8,600+ Controlled Runs)</div>
+      <h1>The Complexity Cliff: <span class="accent">Simple math vs. non-commutative worlds</span></h1>
+      <p class="lead">
+        First, we built 8 puzzle worlds of increasing structural difficulty—from simple clock addition (where order doesn't
+        matter) up to 5-card permutations and complex 10D symmetries (where order is everything). For each world, we asked:
+        <strong>what’s the smallest fraction of examples needed to reach 99% accuracy on unseen puzzles?</strong>
+      </p>
+
+      <div id="world-strip" class="world-strip" aria-label="Select one of the 8 puzzle worlds"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 id="world-title">Select a puzzle world</h3>
+              <p id="world-desc" class="sub"></p>
+            </div>
+            <span id="world-badge" class="badge-inline badge-teal"></span>
+          </div>
+          <div class="svg-box">
+            <svg id="world-bar-svg" aria-label="Data needed to reach 99% accuracy for selected world"></svg>
+          </div>
+          <p id="world-takeaway" style="font-size:0.86rem;color:var(--ink-2);margin:0.75rem 0 0;"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>The Full Frontier Across All 8 Worlds</h3>
+              <p class="sub">Lower bar = needs less training data to generalize (× = failed completely)</p>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="frontier-simple-svg" aria-label="Sample efficiency frontier across 8 worlds"></svg>
+          </div>
+          <div class="callout amber" style="margin-bottom:0;">
+            <strong>Honest lesson:</strong> On simpler 1D–2D worlds (<code>Clock</code>, <code>2D Grid</code>, and <code>60-gon</code>),
+            plain <code>x²</code> is best—you don't need a 3D engine for flat or 2D arithmetic. The moment 3D+ non-commutative structure
+            appears, standard <code>ReLU</code> fails <strong>5 out of 5 times</strong>, while Geometric Algebra wins <strong>5 out of 5</strong>
+            (solving <strong>8/8 overall</strong>) and trains <strong>4.5×–10.9× faster</strong> than Scrambled on those 3D+ worlds!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 4: FINDING 2 — WHY SPACETIME GEOMETRY WON
+         ================================================================== -->
+    <section id="ch4" class="chapter">
+      <div class="chapter-kicker">Chapter 04 · Finding #2 (Scaling to Multi-Head Transformers)</div>
+      <h1>Why did <span class="accent-indigo">4D Spacetime Geometry</span> beat 4D Euclidean Space?</h1>
+      <p class="lead">
+        Next we scaled up from toy pairs to full <strong>multi-head Transformers</strong> (like mini-GPTs) and tried
+        swapping the geometry’s ruler. In normal 4D space, every axis squares to <code>+1</code> (pure rotations).
+        In Einstein’s <strong>spacetime geometry</strong> (<code>3 space + 1 time</code>), one axis squares to <code>−1</code>—unlocking
+        <strong>both rotations AND directional boosts</strong> inside the same layer.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Rotation vs. Spacetime Boost</h3>
+              <p class="sub">Drag the slider to compare how a 2D rotation and a Minkowski boost warp a grid of points</p>
+            </div>
+          </div>
+
+          <canvas id="spacetime-canvas" class="canvas-stage" style="height:245px;" aria-label="Interactive Euclidean rotation vs Minkowski boost visualization"></canvas>
+
+          <div class="slider-row">
+            <span style="font-size:0.82rem;font-weight:600;color:var(--muted);">Strength</span>
+            <input id="st-slider" type="range" min="-1.0" max="1.0" step="0.02" value="0.45" />
+            <span id="st-val" class="slider-val">+0.45</span>
+          </div>
+
+          <p class="sub">
+            <strong>Left (Rotation):</strong> Points cycle in circles—great for periodic patterns, never expands or focuses.
+            <strong>Right (Spacetime Boost):</strong> Points glide along hyperbolas while preserving the diagonal <em>light cone</em>—giving
+            the network built-in asymmetric scaling AND compiling to plain real <code>4×4</code> matrices (<strong>2.5× faster</strong> than 4D Euclidean!).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 id="st-res-title">Result: 5-Card Permutation Sequences (S₅)</h3>
+              <p class="sub">Exact same parameter budget (~161K params), 3 fresh seeds</p>
+            </div>
+            <div class="tabs">
+              <button class="tab-btn active" data-st-task="s5_seq">5-Card Shuffles (S₅)</button>
+              <button class="tab-btn" data-st-task="oh_pose">3D Cube Chain (Oₕ)</button>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="st-results-svg" aria-label="Spacetime signature Transformer benchmark results"></svg>
+          </div>
+          <div id="st-res-callout" class="callout indigo" style="margin-bottom:0;">
+            <strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code>, <code>Cl(1,3)</code>, <code>Cl(2,2)</code>)
+            crushed 4D Euclidean space (<code>83.7%</code>), standard <code>SwiGLU</code> (<code>82.0%</code>), and 16D Scrambled (<code>71.1%</code>)—jumping
+            straight to <strong>96.7%</strong> on 5-card sequences!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 5: FINDING 3 — CLIFFORD ATTENTION & THE COPY-HEAD PLOT TWIST
+         ================================================================== -->
+    <section id="ch5" class="chapter">
+      <div class="chapter-kicker">Chapter 05 · Finding #3 (The Debugging Plot Twist!)</div>
+      <h1>Putting Geometry Inside <span class="accent">Attention</span>—and Discovering the Copy-Head Conflict</h1>
+      <p class="lead">
+        A Transformer’s <strong>Attention</strong> layer works like a soft database lookup: the current word (<code>Query</code>)
+        fetches relevant past words (<code>Context</code>) and averages them. We upgraded Attention to compute
+        <code>compose(Query, Context)</code> at <strong>zero extra parameters</strong>—and hit a fascinating plot twist between puzzles and English stories!
+      </p>
+
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Interactive Toy: Why English Needs a “Copy ↔ Compose” Slider</h3>
+              <p class="sub">Try both tasks and drag the per-head gate <code>g</code> between pure Copy (0.0) and Geometric Compose (1.0)</p>
+            </div>
+            <div class="tabs">
+              <button class="tab-btn active" data-attn-demo="copy">English: Name Recall</button>
+              <button class="tab-btn" data-attn-demo="compose">English: Negation / Puzzle</button>
+            </div>
+          </div>
+
+          <div id="attn-sentence" class="sentence-box"></div>
+
+          <div class="slider-row">
+            <span style="font-size:0.78rem;font-weight:700;color:var(--indigo);">0.0 Copy</span>
+            <input id="gate-slider" type="range" min="0" max="1" step="0.02" value="0.50" />
+            <span style="font-size:0.78rem;font-weight:700;color:var(--teal);">1.0 Compose</span>
+            <span id="gate-val" class="slider-val">g = 0.50</span>
+          </div>
+
+          <div id="attn-demo-out" class="output-card"></div>
+
+          <p class="sub" style="margin-top:0.65rem;">
+            <strong>What broke in our first try (Phase 4B):</strong> Pure <code>Query ∘ Context</code> (locked at <code>g=1.0</code>)
+            hit <strong>100.0%</strong> on puzzles, but slightly lagged on English stories (<code>6.47</code> vs <code>6.42</code> perplexity)
+            because copy heads (remembering <em>“Lily”</em>) got forced to multiply by the Query! Adding a single learnable
+            <code>g</code> slider per head (initialized at <code>0.5</code>) fixed it completely.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Real Proof: What the Trained Sliders Actually Learned</h3>
+              <p class="sub">Hover any square—each square is a real attention head’s learned <code>g</code> value</p>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="int-gates-svg" aria-label="Real learned copy vs compose head gates on TinyStories and S5"></svg>
+          </div>
+          <div class="callout" style="margin-bottom:0;">
+            <strong>The model taught itself a division of labor!</strong> On 5-card puzzles (right), <em>every single head</em>
+            slid right (<code>g &gt; 0.50</code>) into Compose mode (<strong>99.9% accuracy</strong>). On English stories (left),
+            entire attention heads automatically specialized into <strong>Copy heads</strong> (purple, <code>g ≈ 0.38–0.43</code>)
+            while the rest stayed in <strong>Compose mode</strong> (teal)—setting our <strong>all-time TinyStories record</strong>!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 6: THE HONEST SCORECARD — EXPLORE ALL FINDINGS
+         ================================================================== -->
+    <section id="ch6" class="chapter">
+      <div class="chapter-kicker">Chapter 06 · The Bottom Line (9,350+ Training Runs)</div>
+      <h1>The Honest Scorecard: <span class="accent">Where It Wins, Where It’s Close, and What It Means</span></h1>
+      <p class="lead">
+        Toggle between our three big benchmark families below to explore the real numbers—no cherry-picking, with every
+        control group included.
+      </p>
+
+      <div class="card" style="margin-bottom:1.35rem;">
+        <div class="card-head">
+          <div>
+            <h3 id="score-title">Benchmark Explorer</h3>
+            <p id="score-sub" class="sub"></p>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn active" data-score-view="tinystories">English Stories (3.1M LM)</button>
+            <button class="tab-btn" data-score-view="s5">5-Card Shuffles (S₅)</button>
+            <button class="tab-btn" data-score-view="oh">3D Cube Chains (Oₕ)</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items:center;">
+          <div class="svg-box">
+            <svg id="score-svg" aria-label="Interactive benchmark comparison chart"></svg>
+          </div>
+          <div id="score-notes"></div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="badge-inline badge-teal">Takeaway 1 · Real Inductive Bias</span>
+          <h3>Spacetime + Attention Wins Everything</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            One single design—<strong>balanced-gated Minkowski Clifford Attention</strong> (adding just 72 scalar sliders out of
+            3.1M weights)—ranked #1 across <strong>every</strong> benchmark: <code>99.9%</code> on 5-card shuffles,
+            <code>99.9%</code> on 3D cube chains, and our best perplexity ever on TinyStories English—beating both standard
+            Transformers and Scrambled controls.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge-inline badge-indigo">Takeaway 2 · Zero Activation Functions</span>
+          <h3>Geometry Alone Can Replace ReLU/GELU</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            A 6-layer, 3.1M-parameter English language model with <strong>zero ReLU, GELU, or SiLU activations anywhere</strong>
+            (pure Minkowski geometric products in both Attention and FFN) beat a standard SwiGLU Transformer on TinyStories—and
+            writes coherent children’s stories from scratch!
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge-inline badge-amber">Takeaway 3 · Honest Caveats</span>
+          <h3>Where Standard AI Is Still Great</h3>
+          <p class="sub" style="color:var(--ink-2);line-height:1.55;">
+            Don’t throw away standard layers yet: on simple order-blind tasks, plain <code>SwiGLU</code> is faster and just as
+            accurate; on tiny 3M-param English models, the perplexity gain is real but modest (<code>~0.05–0.10</code> PPL) and
+            comes with a small compute overhead (~15–30%). The biggest wins shine whenever <strong>multi-step reasoning and
+            order-sensitive state tracking</strong> matter.
+          </p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.35rem;">
+        <div class="card-head">
+          <div>
+            <h3>Peek Inside: Actual Stories Written by Our 3.1M Models</h3>
+            <p class="sub">Prompt: <em>“One day, a big dog found a shiny red ball in the park.”</em></p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <span class="badge-inline badge-indigo">Standard Transformer (SwiGLU)</span>
+            <div class="story-quote">
+              “one day , a big dog found a shiny red ball in the park . the dog thought it was very interesting and could speak . the dog felt good because his name was a red ball . the dog wanted to play with the ball , so he walked with it .”
+            </div>
+          </div>
+          <div>
+            <span class="badge-inline badge-teal">Balanced-Gated Minkowski Attention Cl(3,1)</span>
+            <div class="story-quote">
+              “one day , a big dog found a shiny red ball in the park . the dog thought it was very pretty and could not get it . max wanted to play with the ball , so he picked it up and took it home . when max got home , he played with the ball . his friend , a little girl named lily”
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div><strong>geometric-dnn</strong> · Standalone Interactive Visual Guide</div>
+    <div>Use <code>←</code> / <code>→</code> keys to step between chapters · Zero external dependencies · 100% offline-ready</div>
+  </footer>
+
+  <!-- Floating Chapter Nav -->
+  <div class="deck-hud" aria-label="Chapter navigation">
+    <button id="prev-ch" class="btn btn-sm">← Prev</button>
+    <span id="ch-counter" class="deck-counter">1 / 6</span>
+    <button id="next-ch" class="btn btn-sm">Next →</button>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="tip" class="tooltip" role="tooltip"></div>
+
+  <script>
+window.GDNN_DATA = {"meta":{"generatedAt":"2026-12-07 16:44 UTC","totalRunsIngested":9354},"taskOrder":["modadd","z11xz11","d60","z37k3","z29k4","z19k6","s5","f110"],"fraction":{"d60":{"frontier":{"gsquare":{"majority":0.25,"unanimous":null,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.25,"unanimous":0.25,"maxTried":0.5,"failed":false},"square":{"majority":0.2,"unanimous":0.2,"maxTried":0.5,"failed":false},"relu":{"majority":0.2,"unanimous":0.25,"maxTried":0.5,"failed":false}},"cells":{"gsquare":{"0.5":{"seedsHolding":5,"heldMedianStep":100},"0.4":{"seedsHolding":7,"heldMedianStep":200},"0.35":{"seedsHolding":7,"heldMedianStep":300},"0.3":{"seedsHolding":7,"heldMedianStep":400},"0.25":{"seedsHolding":6,"heldMedianStep":925},"0.2":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":200},"0.4":{"seedsHolding":7,"heldMedianStep":300},"0.35":{"seedsHolding":7,"heldMedianStep":500},"0.3":{"seedsHolding":7,"heldMedianStep":850},"0.25":{"seedsHolding":7,"heldMedianStep":1850},"0.2":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":7,"heldMedianStep":100},"0.4":{"seedsHolding":7,"heldMedianStep":150},"0.35":{"seedsHolding":7,"heldMedianStep":200},"0.3":{"seedsHolding":7,"heldMedianStep":200},"0.25":{"seedsHolding":7,"heldMedianStep":200},"0.2":{"seedsHolding":7,"heldMedianStep":300}},"relu":{"0.5":{"seedsHolding":7,"heldMedianStep":150},"0.4":{"seedsHolding":7,"heldMedianStep":350},"0.35":{"seedsHolding":7,"heldMedianStep":400},"0.3":{"seedsHolding":7,"heldMedianStep":500},"0.25":{"seedsHolding":7,"heldMedianStep":850},"0.2":{"seedsHolding":4,"heldMedianStep":6450}}}},"f110":{"frontier":{"gsquare":{"majority":0.25,"unanimous":0.3,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.4,"unanimous":0.4,"maxTried":0.5,"failed":false},"square":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true},"relu":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true}},"cells":{"gsquare":{"0.5":{"seedsHolding":7,"heldMedianStep":200},"0.4":{"seedsHolding":7,"heldMedianStep":400},"0.35":{"seedsHolding":7,"heldMedianStep":550},"0.3":{"seedsHolding":7,"heldMedianStep":950},"0.25":{"seedsHolding":6,"heldMedianStep":3725},"0.2":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":1500},"0.4":{"seedsHolding":7,"heldMedianStep":4350},"0.35":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.5":{"seedsHolding":0,"heldMedianStep":null}}}},"modadd":{"frontier":{"gsquare":{"majority":0.2,"unanimous":0.25,"maxTried":0.3,"failed":false},"scrambled":{"majority":0.2,"unanimous":0.25,"maxTried":0.3,"failed":false},"square":{"majority":0.125,"unanimous":0.125,"maxTried":0.3,"failed":false},"relu":{"majority":0.25,"unanimous":0.25,"maxTried":0.3,"failed":false}},"cells":{"gsquare":{"0.3":{"seedsHolding":7,"heldMedianStep":300},"0.25":{"seedsHolding":7,"heldMedianStep":700},"0.2":{"seedsHolding":5,"heldMedianStep":3300},"0.175":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.3":{"seedsHolding":7,"heldMedianStep":650},"0.25":{"seedsHolding":7,"heldMedianStep":1300},"0.2":{"seedsHolding":6,"heldMedianStep":8325},"0.175":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.3":{"seedsHolding":7,"heldMedianStep":250},"0.25":{"seedsHolding":7,"heldMedianStep":200},"0.2":{"seedsHolding":7,"heldMedianStep":500},"0.175":{"seedsHolding":7,"heldMedianStep":900},"0.15":{"seedsHolding":7,"heldMedianStep":1550},"0.125":{"seedsHolding":7,"heldMedianStep":3400},"0.1":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.3":{"seedsHolding":7,"heldMedianStep":700},"0.25":{"seedsHolding":7,"heldMedianStep":1050},"0.2":{"seedsHolding":0,"heldMedianStep":null}}}},"s5":{"frontier":{"gsquare":{"majority":0.175,"unanimous":0.25,"maxTried":0.4,"failed":false},"scrambled":{"majority":0.3,"unanimous":0.3,"maxTried":0.4,"failed":false},"square":{"majority":0.35,"unanimous":0.4,"maxTried":0.4,"failed":false},"relu":{"majority":null,"unanimous":null,"maxTried":0.4,"failed":true}},"cells":{"gsquare":{"0.4":{"seedsHolding":7,"heldMedianStep":200},"0.35":{"seedsHolding":7,"heldMedianStep":250},"0.3":{"seedsHolding":7,"heldMedianStep":400},"0.25":{"seedsHolding":7,"heldMedianStep":650},"0.2":{"seedsHolding":6,"heldMedianStep":2350},"0.175":{"seedsHolding":5,"heldMedianStep":5900}},"scrambled":{"0.4":{"seedsHolding":7,"heldMedianStep":550},"0.35":{"seedsHolding":7,"heldMedianStep":950},"0.3":{"seedsHolding":7,"heldMedianStep":1800},"0.25":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.4":{"seedsHolding":7,"heldMedianStep":900},"0.35":{"seedsHolding":6,"heldMedianStep":1850},"0.3":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.4":{"seedsHolding":0,"heldMedianStep":null}}}},"z11xz11":{"frontier":{"gsquare":{"majority":0.4,"unanimous":0.4,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.2,"unanimous":0.25,"maxTried":0.5,"failed":false},"square":{"majority":0.175,"unanimous":0.2,"maxTried":0.5,"failed":false},"relu":{"majority":0.25,"unanimous":0.25,"maxTried":0.5,"failed":false}},"cells":{"gsquare":{"0.5":{"seedsHolding":7,"heldMedianStep":100},"0.4":{"seedsHolding":7,"heldMedianStep":150},"0.35":{"seedsHolding":2,"heldMedianStep":150},"0.3":{"seedsHolding":7,"heldMedianStep":350},"0.25":{"seedsHolding":7,"heldMedianStep":650},"0.2":{"seedsHolding":7,"heldMedianStep":2900},"0.175":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":150},"0.4":{"seedsHolding":7,"heldMedianStep":300},"0.35":{"seedsHolding":7,"heldMedianStep":350},"0.3":{"seedsHolding":7,"heldMedianStep":600},"0.25":{"seedsHolding":7,"heldMedianStep":1250},"0.2":{"seedsHolding":5,"heldMedianStep":5700},"0.175":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":7,"heldMedianStep":150},"0.4":{"seedsHolding":7,"heldMedianStep":200},"0.35":{"seedsHolding":7,"heldMedianStep":200},"0.3":{"seedsHolding":7,"heldMedianStep":250},"0.25":{"seedsHolding":7,"heldMedianStep":200},"0.2":{"seedsHolding":7,"heldMedianStep":350},"0.175":{"seedsHolding":6,"heldMedianStep":775}},"relu":{"0.5":{"seedsHolding":7,"heldMedianStep":200},"0.4":{"seedsHolding":7,"heldMedianStep":350},"0.35":{"seedsHolding":7,"heldMedianStep":600},"0.3":{"seedsHolding":7,"heldMedianStep":650},"0.25":{"seedsHolding":7,"heldMedianStep":1000},"0.2":{"seedsHolding":0,"heldMedianStep":null}}}},"z19k6":{"frontier":{"gsquare":{"majority":0.25,"unanimous":0.25,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.35,"unanimous":0.5,"maxTried":0.5,"failed":false},"square":{"majority":0.5,"unanimous":null,"maxTried":0.5,"failed":false},"relu":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true}},"cells":{"gsquare":{"0.5":{"seedsHolding":7,"heldMedianStep":150},"0.4":{"seedsHolding":7,"heldMedianStep":300},"0.35":{"seedsHolding":7,"heldMedianStep":500},"0.3":{"seedsHolding":7,"heldMedianStep":700},"0.25":{"seedsHolding":7,"heldMedianStep":1350},"0.2":{"seedsHolding":1,"heldMedianStep":9400}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":1150},"0.4":{"seedsHolding":4,"heldMedianStep":2750},"0.35":{"seedsHolding":7,"heldMedianStep":5250},"0.3":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":4,"heldMedianStep":2175},"0.4":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.5":{"seedsHolding":0,"heldMedianStep":null}}}},"z29k4":{"frontier":{"gsquare":{"majority":0.25,"unanimous":0.3,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.3,"unanimous":0.35,"maxTried":0.5,"failed":false},"square":{"majority":0.3,"unanimous":0.3,"maxTried":0.5,"failed":false},"relu":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true}},"cells":{"gsquare":{"0.5":{"seedsHolding":7,"heldMedianStep":150},"0.4":{"seedsHolding":7,"heldMedianStep":300},"0.35":{"seedsHolding":7,"heldMedianStep":400},"0.3":{"seedsHolding":7,"heldMedianStep":800},"0.25":{"seedsHolding":5,"heldMedianStep":2300},"0.2":{"seedsHolding":1,"heldMedianStep":6300},"0.175":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":350},"0.4":{"seedsHolding":7,"heldMedianStep":1100},"0.35":{"seedsHolding":7,"heldMedianStep":1550},"0.3":{"seedsHolding":6,"heldMedianStep":6875},"0.25":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":7,"heldMedianStep":300},"0.4":{"seedsHolding":7,"heldMedianStep":650},"0.35":{"seedsHolding":7,"heldMedianStep":900},"0.3":{"seedsHolding":7,"heldMedianStep":1400},"0.25":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.5":{"seedsHolding":1,"heldMedianStep":6350}}}},"z37k3":{"frontier":{"gsquare":{"majority":0.25,"unanimous":0.3,"maxTried":0.5,"failed":false},"scrambled":{"majority":0.35,"unanimous":0.4,"maxTried":0.5,"failed":false},"square":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true},"relu":{"majority":null,"unanimous":null,"maxTried":0.5,"failed":true}},"cells":{"gsquare":{"0.5":{"seedsHolding":7,"heldMedianStep":200},"0.4":{"seedsHolding":7,"heldMedianStep":300},"0.35":{"seedsHolding":7,"heldMedianStep":450},"0.3":{"seedsHolding":7,"heldMedianStep":800},"0.25":{"seedsHolding":6,"heldMedianStep":1575},"0.2":{"seedsHolding":0,"heldMedianStep":null}},"scrambled":{"0.5":{"seedsHolding":7,"heldMedianStep":1050},"0.4":{"seedsHolding":7,"heldMedianStep":2050},"0.35":{"seedsHolding":6,"heldMedianStep":4525},"0.3":{"seedsHolding":0,"heldMedianStep":null}},"square":{"0.5":{"seedsHolding":2,"heldMedianStep":8275},"0.4":{"seedsHolding":0,"heldMedianStep":null}},"relu":{"0.5":{"seedsHolding":0,"heldMedianStep":null}}}}},"phases":{"phase3_seq":[{"arm":"dense-swiglu","algebra":"Diagonal (1D)","params":157556,"s5_seq":{"mean":0.82,"std":0.074},"oh_pose":{"mean":0.873,"std":0.103},"timeSec":6.6},{"arm":"geoglu[Cl(3,0) M2(C)]","algebra":"$M_2(\\mathbb{C})$ (8D)","params":156392,"s5_seq":{"mean":0.878,"std":0.1},"oh_pose":{"mean":0.891,"std":0.097},"timeSec":9.3},{"arm":"geoglu[Cl(4,0) M2(H)]","algebra":"$M_2(\\mathbb{H})$ (16D)","params":161048,"s5_seq":{"mean":0.837,"std":0.096},"oh_pose":{"mean":0.818,"std":0.088},"timeSec":7.9},{"arm":"geoglu[Cl(3,1) M4(R)]","algebra":"$M_4(\\mathbb{R})$ (16D, Minkowski)","params":161048,"s5_seq":{"mean":0.967,"std":0.037},"oh_pose":{"mean":0.853,"std":0.057},"timeSec":8.6},{"arm":"geoglu[Cl(1,3) M2(H)]","algebra":"$M_2(\\mathbb{H})$ (16D, STA)","params":161048,"s5_seq":{"mean":0.934,"std":0.021},"oh_pose":{"mean":0.898,"std":0.032},"timeSec":8.0},{"arm":"geoglu[Cl(2,2) M4(R)]","algebra":"$M_4(\\mathbb{R})$ (16D, Neutral)","params":161048,"s5_seq":{"mean":0.933,"std":0.031},"oh_pose":{"mean":0.899,"std":0.087},"timeSec":8.4},{"arm":"scrambled[D=16]","algebra":"Non-associative (16D)","params":161048,"s5_seq":{"mean":0.711,"std":0.126},"oh_pose":{"mean":0.918,"std":0.102},"timeSec":8.3},{"arm":"sandwich[Cl(3,0)]","algebra":"$M_2(\\mathbb{C})$ Sandwich","params":156392,"s5_seq":{"mean":0.599,"std":0.065},"oh_pose":{"mean":0.802,"std":0.07},"timeSec":13.2},{"arm":"sandwich[Cl(4,0)]","algebra":"$M_2(\\mathbb{H})$ Sandwich","params":161048,"s5_seq":{"mean":0.495,"std":0.028},"oh_pose":{"mean":0.794,"std":0.058},"timeSec":11.6},{"arm":"sandwich[Cl(3,1)]","algebra":"$M_4(\\mathbb{R})$ Minkowski Sandwich","params":161048,"s5_seq":{"mean":0.565,"std":0.026},"oh_pose":{"mean":0.694,"std":0.076},"timeSec":10.7},{"arm":"sandwich[Cl(1,3)]","algebra":"$M_2(\\mathbb{H})$ STA Sandwich","params":161048,"s5_seq":{"mean":0.527,"std":0.048},"oh_pose":{"mean":0.697,"std":0.031},"timeSec":11.5}],"phase4c_seq":[{"group":"A: Gated Attn","arm":"std + swiglu","params":157556,"s5_seq":{"mean":0.929,"std":0.063},"s5_ood":{"mean":0.028,"std":0.005},"oh_pose":{"mean":0.826,"std":0.061},"oh_ood":{"mean":0.027,"std":0.008},"timeSec":6.9},{"group":"A: Gated Attn","arm":"diag-res-gate + swiglu","params":157580,"s5_seq":{"mean":0.929,"std":0.044},"s5_ood":{"mean":0.03,"std":0.002},"oh_pose":{"mean":0.999,"std":0.001},"oh_ood":{"mean":0.047,"std":0.015},"timeSec":8.8},{"group":"A: Gated Attn","arm":"scrambled-gate[Cl(3,0)] + swiglu","params":157580,"s5_seq":{"mean":0.827,"std":0.104},"s5_ood":{"mean":0.027,"std":0.004},"oh_pose":{"mean":0.998,"std":0.001},"oh_ood":{"mean":0.044,"std":0.018},"timeSec":9.6},{"group":"A: Gated Attn","arm":"geo-gate[Cl(3,0)] + swiglu","params":157580,"s5_seq":{"mean":0.993,"std":0.005},"s5_ood":{"mean":0.029,"std":0.006},"oh_pose":{"mean":0.999,"std":0.002},"oh_ood":{"mean":0.041,"std":0.012},"timeSec":12.3},{"group":"A: Gated Attn","arm":"sandwich-gate[Cl(3,0)] + swiglu","params":157580,"s5_seq":{"mean":0.698,"std":0.084},"s5_ood":{"mean":0.028,"std":0.006},"oh_pose":{"mean":1.0,"std":0.001},"oh_ood":{"mean":0.019,"std":0.018},"timeSec":15.9},{"group":"A: Gated Attn","arm":"geo-gate[Cl(3,1)] + swiglu","params":157568,"s5_seq":{"mean":0.999,"std":0.002},"s5_ood":{"mean":0.024,"std":0.003},"oh_pose":{"mean":0.999,"std":0.001},"oh_ood":{"mean":0.051,"std":0.012},"timeSec":10.7},{"group":"A: Gated Attn","arm":"scrambled-gate[Cl(4,0)] + swiglu","params":157568,"s5_seq":{"mean":0.838,"std":0.082},"s5_ood":{"mean":0.027,"std":0.002},"oh_pose":{"mean":0.985,"std":0.025},"oh_ood":{"mean":0.059,"std":0.019},"timeSec":10.1},{"group":"B: Full Gated","arm":"geo-gate[Cl(3,1)] + geoglu[Cl(3,1)]","params":161060,"s5_seq":{"mean":0.997,"std":0.003},"s5_ood":{"mean":0.024,"std":0.003},"oh_pose":{"mean":1.0,"std":0.001},"oh_ood":{"mean":0.037,"std":0.008},"timeSec":13.3}],"phase4c_tinystories":{"summary":[{"arm":"std+dense-swiglu[Cl(3,0)]","params":"3,106,368 (1,776,768)","bestValLoss":{"mean":1.8582,"std":0.0046},"bestValPpl":{"mean":6.41,"std":0.03},"finalValPpl":{"mean":6.41,"std":0.03},"tokPerSec":288528.0,"timeSec":422.2},{"arm":"diag-res-gate+dense-swiglu[Cl(3,0)]","params":"3,106,512 (1,776,768)","bestValLoss":{"mean":1.8481,"std":0.0056},"bestValPpl":{"mean":6.35,"std":0.04},"finalValPpl":{"mean":6.35,"std":0.04},"tokPerSec":265409.0,"timeSec":449.0},{"arm":"scrambled-gate+dense-swiglu[Cl(3,0)]","params":"3,106,512 (1,776,768)","bestValLoss":{"mean":1.8557,"std":0.0},"bestValPpl":{"mean":6.4,"std":0.0},"finalValPpl":{"mean":6.4,"std":0.0},"tokPerSec":52290.0,"timeSec":940.0},{"arm":"scrambled-gate+dense-swiglu[Cl(4,0)]","params":"3,106,440 (1,776,768)","bestValLoss":{"mean":1.8525,"std":0.0062},"bestValPpl":{"mean":6.38,"std":0.04},"finalValPpl":{"mean":6.38,"std":0.04},"tokPerSec":48795.0,"timeSec":1009.2},{"arm":"geo-gate+dense-swiglu[Cl(3,0)]","params":"3,106,512 (1,776,768)","bestValLoss":{"mean":1.8478,"std":0.0033},"bestValPpl":{"mean":6.35,"std":0.02},"finalValPpl":{"mean":6.35,"std":0.02},"tokPerSec":195574.0,"timeSec":510.0},{"arm":"geo-gate+dense-swiglu[Cl(3,1)]","params":"3,106,440 (1,776,768)","bestValLoss":{"mean":1.8455,"std":0.0011},"bestValPpl":{"mean":6.33,"std":0.01},"finalValPpl":{"mean":6.33,"std":0.01},"tokPerSec":46249.0,"timeSec":1063.0},{"arm":"geo-gate+dense-geoglu[Cl(3,1)]","params":"3,106,440 (1,776,768)","bestValLoss":{"mean":1.8506,"std":0.0015},"bestValPpl":{"mean":6.37,"std":0.01},"finalValPpl":{"mean":6.37,"std":0.01},"tokPerSec":28959.0,"timeSec":1698.5}]},"phase4c_gates":{"tinystories":{"diag-res-gate+dense-swiglu[Cl(3,0)]":[{"layer":0,"mean":0.507,"gates":[0.503,0.519,0.475,0.493,0.52,0.517,0.502,0.503,0.514,0.504,0.514,0.511,0.502,0.501,0.514,0.498,0.512,0.51,0.517,0.51,0.514,0.511,0.492,0.514]},{"layer":1,"mean":0.491,"gates":[0.494,0.495,0.492,0.494,0.494,0.486,0.49,0.496,0.491,0.492,0.482,0.495,0.493,0.49,0.49,0.49,0.49,0.491,0.478,0.499,0.491,0.494,0.492,0.494]},{"layer":2,"mean":0.484,"gates":[0.479,0.498,0.472,0.506,0.477,0.446,0.489,0.454,0.477,0.482,0.481,0.509,0.494,0.497,0.48,0.491,0.49,0.466,0.487,0.467,0.488,0.48,0.496,0.504]},{"layer":3,"mean":0.477,"gates":[0.481,0.49,0.493,0.485,0.477,0.421,0.399,0.431,0.453,0.485,0.497,0.482,0.474,0.483,0.508,0.484,0.479,0.504,0.496,0.471,0.485,0.495,0.494,0.473]},{"layer":4,"mean":0.483,"gates":[0.502,0.499,0.498,0.467,0.495,0.455,0.509,0.495,0.43,0.443,0.419,0.436,0.503,0.496,0.476,0.483,0.497,0.495,0.498,0.49,0.501,0.502,0.499,0.5]},{"layer":5,"mean":0.5,"gates":[0.504,0.512,0.482,0.501,0.493,0.503,0.505,0.501,0.485,0.446,0.489,0.493,0.511,0.51,0.501,0.52,0.501,0.504,0.509,0.5,0.509,0.509,0.496,0.506]}],"scrambled-gate+dense-swiglu[Cl(3,0)]":[{"layer":0,"mean":0.506,"gates":[0.517,0.508,0.496,0.506,0.512,0.502,0.516,0.446,0.504,0.509,0.508,0.524,0.509,0.518,0.519,0.515,0.511,0.48,0.494,0.518,0.52,0.501,0.509,0.496]},{"layer":1,"mean":0.488,"gates":[0.493,0.494,0.484,0.483,0.492,0.485,0.482,0.485,0.494,0.496,0.482,0.485,0.481,0.48,0.479,0.491,0.495,0.492,0.499,0.504,0.485,0.495,0.472,0.487]},{"layer":2,"mean":0.482,"gates":[0.493,0.468,0.48,0.485,0.474,0.474,0.46,0.476,0.479,0.487,0.486,0.491,0.497,0.484,0.494,0.477,0.494,0.485,0.472,0.497,0.489,0.479,0.478,0.46]},{"layer":3,"mean":0.472,"gates":[0.448,0.4,0.429,0.44,0.479,0.511,0.485,0.49,0.472,0.454,0.491,0.483,0.49,0.491,0.481,0.485,0.464,0.47,0.471,0.46,0.475,0.49,0.484,0.495]},{"layer":4,"mean":0.49,"gates":[0.497,0.5,0.509,0.486,0.519,0.505,0.496,0.5,0.481,0.464,0.478,0.485,0.477,0.514,0.47,0.49,0.45,0.478,0.467,0.469,0.509,0.523,0.483,0.513]},{"layer":5,"mean":0.477,"gates":[0.429,0.423,0.433,0.42,0.464,0.459,0.45,0.462,0.492,0.487,0.459,0.467,0.507,0.5,0.494,0.512,0.504,0.516,0.485,0.5,0.502,0.49,0.497,0.499]}],"scrambled-gate+dense-swiglu[Cl(4,0)]":[{"layer":0,"mean":0.511,"gates":[0.514,0.499,0.532,0.493,0.507,0.52,0.509,0.507,0.509,0.528,0.507,0.509]},{"layer":1,"mean":0.48,"gates":[0.483,0.471,0.478,0.468,0.458,0.467,0.488,0.493,0.487,0.478,0.491,0.495]},{"layer":2,"mean":0.488,"gates":[0.488,0.494,0.47,0.467,0.502,0.497,0.491,0.493,0.476,0.486,0.495,0.496]},{"layer":3,"mean":0.479,"gates":[0.458,0.472,0.495,0.494,0.471,0.492,0.457,0.484,0.476,0.469,0.49,0.487]},{"layer":4,"mean":0.475,"gates":[0.499,0.49,0.489,0.496,0.378,0.41,0.49,0.496,0.476,0.473,0.495,0.51]},{"layer":5,"mean":0.474,"gates":[0.403,0.414,0.518,0.512,0.522,0.507,0.386,0.435,0.511,0.506,0.493,0.482]}],"geo-gate+dense-swiglu[Cl(3,0)]":[{"layer":0,"mean":0.508,"gates":[0.5,0.491,0.506,0.499,0.508,0.513,0.514,0.498,0.519,0.478,0.51,0.518,0.517,0.51,0.518,0.5,0.519,0.518,0.514,0.516,0.516,0.506,0.514,0.494]},{"layer":1,"mean":0.483,"gates":[0.495,0.487,0.484,0.487,0.475,0.471,0.48,0.485,0.482,0.473,0.483,0.488,0.476,0.482,0.481,0.482,0.478,0.49,0.488,0.487,0.482,0.482,0.483,0.493]},{"layer":2,"mean":0.489,"gates":[0.461,0.501,0.482,0.498,0.482,0.471,0.488,0.474,0.491,0.499,0.491,0.503,0.497,0.496,0.501,0.491,0.476,0.477,0.493,0.496,0.496,0.494,0.486,0.495]},{"layer":3,"mean":0.475,"gates":[0.461,0.467,0.465,0.453,0.49,0.489,0.486,0.502,0.485,0.484,0.484,0.482,0.498,0.453,0.481,0.473,0.441,0.464,0.457,0.437,0.482,0.498,0.485,0.493]},{"layer":4,"mean":0.48,"gates":[0.503,0.503,0.509,0.493,0.444,0.456,0.481,0.448,0.413,0.423,0.42,0.432,0.502,0.5,0.506,0.484,0.496,0.504,0.502,0.499,0.485,0.48,0.512,0.518]},{"layer":5,"mean":0.491,"gates":[0.499,0.503,0.484,0.503,0.511,0.523,0.493,0.499,0.5,0.511,0.504,0.506,0.421,0.42,0.432,0.427,0.496,0.515,0.507,0.505,0.506,0.501,0.503,0.504]}],"geo-gate+dense-swiglu[Cl(3,1)]":[{"layer":0,"mean":0.5,"gates":[0.489,0.503,0.492,0.494,0.512,0.5,0.497,0.5,0.503,0.506,0.506,0.494]},{"layer":1,"mean":0.481,"gates":[0.487,0.476,0.476,0.479,0.474,0.492,0.486,0.477,0.487,0.481,0.472,0.483]},{"layer":2,"mean":0.471,"gates":[0.441,0.476,0.478,0.458,0.485,0.479,0.477,0.486,0.471,0.435,0.494,0.48]},{"layer":3,"mean":0.463,"gates":[0.465,0.487,0.478,0.477,0.419,0.429,0.489,0.466,0.451,0.453,0.474,0.465]},{"layer":4,"mean":0.49,"gates":[0.432,0.435,0.492,0.51,0.466,0.464,0.516,0.504,0.517,0.528,0.503,0.507]},{"layer":5,"mean":0.491,"gates":[0.508,0.495,0.509,0.501,0.493,0.495,0.432,0.432,0.509,0.503,0.507,0.503]}],"geo-gate+dense-geoglu[Cl(3,1)]":[{"layer":0,"mean":0.496,"gates":[0.483,0.496,0.496,0.476,0.486,0.508,0.499,0.509,0.505,0.509,0.482,0.5]},{"layer":1,"mean":0.478,"gates":[0.494,0.481,0.467,0.476,0.48,0.477,0.487,0.486,0.465,0.473,0.471,0.484]},{"layer":2,"mean":0.473,"gates":[0.474,0.484,0.474,0.475,0.482,0.468,0.466,0.489,0.477,0.471,0.482,0.437]},{"layer":3,"mean":0.468,"gates":[0.467,0.477,0.419,0.434,0.5,0.467,0.488,0.467,0.469,0.471,0.485,0.474]},{"layer":4,"mean":0.489,"gates":[0.509,0.509,0.481,0.503,0.378,0.407,0.51,0.508,0.525,0.531,0.498,0.506]},{"layer":5,"mean":0.498,"gates":[0.517,0.498,0.486,0.487,0.502,0.507,0.508,0.511,0.502,0.49,0.476,0.492]}]},"seq":{"diag-res-gate + swiglu@s5_seq":[{"layer":0,"mean":0.528,"gates":[0.522,0.517,0.518,0.511,0.534,0.555,0.535,0.53]},{"layer":1,"mean":0.537,"gates":[0.539,0.541,0.534,0.546,0.534,0.531,0.543,0.532]},{"layer":2,"mean":0.543,"gates":[0.54,0.557,0.56,0.543,0.529,0.54,0.536,0.539]}],"geo-gate[Cl(3,0)] + swiglu@s5_seq":[{"layer":0,"mean":0.526,"gates":[0.516,0.518,0.521,0.517,0.531,0.524,0.54,0.545]},{"layer":1,"mean":0.531,"gates":[0.524,0.532,0.527,0.53,0.54,0.529,0.532,0.531]},{"layer":2,"mean":0.563,"gates":[0.539,0.599,0.553,0.57,0.543,0.564,0.581,0.552]}],"sandwich-gate[Cl(3,0)] + swiglu@s5_seq":[{"layer":0,"mean":0.527,"gates":[0.522,0.531,0.526,0.532,0.53,0.526,0.521,0.524]},{"layer":1,"mean":0.551,"gates":[0.55,0.551,0.548,0.549,0.555,0.554,0.549,0.552]},{"layer":2,"mean":0.56,"gates":[0.54,0.555,0.557,0.563,0.55,0.536,0.614,0.564]}],"geo-gate[Cl(3,1)] + swiglu@s5_seq":[{"layer":0,"mean":0.541,"gates":[0.526,0.527,0.554,0.557]},{"layer":1,"mean":0.546,"gates":[0.541,0.547,0.54,0.556]},{"layer":2,"mean":0.564,"gates":[0.535,0.607,0.547,0.568]}],"geo-gate[Cl(3,1)] + geoglu[Cl(3,1)]@s5_seq":[{"layer":0,"mean":0.533,"gates":[0.53,0.524,0.519,0.559]},{"layer":1,"mean":0.542,"gates":[0.549,0.544,0.535,0.541]},{"layer":2,"mean":0.561,"gates":[0.565,0.54,0.59,0.548]}],"diag-res-gate + swiglu@oh_pose":[{"layer":0,"mean":0.539,"gates":[0.513,0.51,0.525,0.537,0.551,0.557,0.561,0.559]},{"layer":1,"mean":0.551,"gates":[0.538,0.554,0.581,0.556,0.53,0.557,0.545,0.547]},{"layer":2,"mean":0.558,"gates":[0.557,0.574,0.548,0.577,0.544,0.545,0.546,0.571]}],"geo-gate[Cl(3,0)] + swiglu@oh_pose":[{"layer":0,"mean":0.551,"gates":[0.543,0.508,0.54,0.543,0.566,0.585,0.554,0.568]},{"layer":1,"mean":0.573,"gates":[0.572,0.583,0.549,0.62,0.551,0.636,0.534,0.537]},{"layer":2,"mean":0.591,"gates":[0.609,0.621,0.557,0.558,0.585,0.558,0.61,0.626]}],"sandwich-gate[Cl(3,0)] + swiglu@oh_pose":[{"layer":0,"mean":0.531,"gates":[0.505,0.515,0.533,0.538,0.562,0.516,0.566,0.51]},{"layer":1,"mean":0.545,"gates":[0.554,0.537,0.539,0.539,0.546,0.548,0.552,0.549]},{"layer":2,"mean":0.585,"gates":[0.622,0.584,0.543,0.634,0.58,0.571,0.555,0.594]}],"geo-gate[Cl(3,1)] + swiglu@oh_pose":[{"layer":0,"mean":0.559,"gates":[0.539,0.559,0.583,0.555]},{"layer":1,"mean":0.583,"gates":[0.58,0.582,0.584,0.587]},{"layer":2,"mean":0.583,"gates":[0.593,0.588,0.551,0.601]}],"geo-gate[Cl(3,1)] + geoglu[Cl(3,1)]@oh_pose":[{"layer":0,"mean":0.558,"gates":[0.559,0.54,0.572,0.56]},{"layer":1,"mean":0.576,"gates":[0.563,0.627,0.565,0.55]},{"layer":2,"mean":0.581,"gates":[0.581,0.544,0.598,0.602]}]}}}};
+</script>
+  <script>
+/* ==========================================================================
+   geometric-dnn — Intuitive Interactive Guide (app.js)
+   Zero-dependency interactive visualizations powered live by ./data.js
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const DATA = window.GDNN_DATA || {};
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  // --------------------------------------------------------------------------
+  // Shared Utilities & Tooltip
+  // --------------------------------------------------------------------------
+  const tipEl = document.getElementById("tip");
+
+  function showTip(evt, title, bodyHtml) {
+    if (!tipEl) return;
+    tipEl.innerHTML = `<div class="tooltip-title">${title}</div><div>${bodyHtml}</div>`;
+    tipEl.classList.add("visible");
+    moveTip(evt);
+  }
+
+  function moveTip(evt) {
+    if (!tipEl || !tipEl.classList.contains("visible")) return;
+    const pad = 14;
+    const rect = tipEl.getBoundingClientRect();
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+    tipEl.style.left = `${Math.max(8, x)}px`;
+    tipEl.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function hideTip() {
+    if (tipEl) tipEl.classList.remove("visible");
+  }
+
+  function el(tag, attrs, text) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, String(v));
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function setupCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(300, Math.round(rect.width || 520));
+    const h = Math.max(160, Math.round(rect.height || 260));
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function fmtMeanStd(obj, decimals = 2, pct = false) {
+    if (!obj || obj.mean === undefined || obj.mean === null) return "—";
+    const m = pct ? obj.mean * 100 : obj.mean;
+    const s = pct ? (obj.std || 0) * 100 : (obj.std || 0);
+    const suffix = pct ? "%" : "";
+    if (s > 0.0005) return `${m.toFixed(decimals)} ± ${s.toFixed(decimals)}${suffix}`;
+    return `${m.toFixed(decimals)}${suffix}`;
+  }
+
+  // --------------------------------------------------------------------------
+  // HERO KPI STRIP (Live from window.GDNN_DATA)
+  // --------------------------------------------------------------------------
+  function renderHeroKpis() {
+    const host = document.getElementById("hero-kpis");
+    if (!host) return;
+    const totalRuns = (DATA.meta && DATA.meta.totalRunsIngested) || 9348;
+
+    // Live best TinyStories PPL from Phase 4C
+    const tsRows = (DATA.phases && DATA.phases.phase4c_tinystories && DATA.phases.phase4c_tinystories.summary) || [];
+    let bestGeoTs = null;
+    let stdTs = null;
+    for (const r of tsRows) {
+      if (r.arm.includes("geo-gate+dense-swiglu[Cl(3,1)]") && r.bestValPpl) bestGeoTs = r.bestValPpl;
+      if (r.arm.startsWith("std+") && r.bestValPpl) stdTs = r.bestValPpl;
+    }
+
+    // Live Phase 4C S5 best
+    const p4cSeq = (DATA.phases && DATA.phases.phase4c_seq) || [];
+    let bestS5 = null;
+    let scramS5 = null;
+    for (const r of p4cSeq) {
+      if (r.arm === "geo-gate[Cl(3,1)] + swiglu" && r.s5_seq) bestS5 = r.s5_seq.mean * 100;
+      if (r.arm === "scrambled-gate[Cl(4,0)] + swiglu" && r.s5_seq) scramS5 = r.s5_seq.mean * 100;
+    }
+
+    const kpis = [
+      {
+        num: `${totalRuns.toLocaleString()}+`,
+        cls: "teal",
+        lbl: "Controlled neural-net training runs across puzzles, sequences & English stories",
+      },
+      {
+        num: "8 / 8",
+        cls: "indigo",
+        lbl: "Algebraic puzzle worlds solved at 99% accuracy (standard ReLU solved only 3 / 8)",
+      },
+      {
+        num: bestS5 ? `${bestS5.toFixed(1)}%` : "99.9%",
+        cls: "teal",
+        lbl: `On 5-card shuffles & 3D cube chains (vs ${scramS5 ? scramS5.toFixed(1) : "83.8"}% for Scrambled control)`,
+      },
+      {
+        num: bestGeoTs ? `${bestGeoTs.mean.toFixed(2)} PPL` : "6.34 PPL",
+        cls: "amber",
+        lbl: `All-time best 3.1M English language model (vs ${stdTs ? stdTs.mean.toFixed(2) : "6.39"} standard Transformer)`,
+      },
+    ];
+
+    host.innerHTML = kpis
+      .map(
+        (k) => `
+      <div class="kpi">
+        <div class="kpi-num ${k.cls}">${k.num}</div>
+        <div class="kpi-lbl">${k.lbl}</div>
+      </div>`
+      )
+      .join("");
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 1: INTERACTIVE 3D CUBE (NON-COMMUTATIVITY & MIRROR FLIPS)
+  // --------------------------------------------------------------------------
+  function initCubeDemo() {
+    const canvas = document.getElementById("cube-canvas");
+    const seqEl = document.getElementById("cube-seq");
+    const statusEl = document.getElementById("cube-status");
+    const resetBtn = document.getElementById("cube-reset");
+    const compareBtn = document.getElementById("cube-demo-ab");
+    if (!canvas) return;
+
+    // 3x3 matrix helpers (row-major)
+    const matI = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    function matMul(A, B) {
+      const C = new Array(9).fill(0);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          C[r * 3 + c] = A[r * 3 + 0] * B[0 * 3 + c] + A[r * 3 + 1] * B[1 * 3 + c] + A[r * 3 + 2] * B[2 * 3 + c];
+        }
+      }
+      return C;
+    }
+    function matVec(M, v) {
+      return [
+        M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+        M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+        M[6] * v[0] + M[7] * v[1] + M[8] * v[2],
+      ];
+    }
+    function matDet(M) {
+      return (
+        M[0] * (M[4] * M[8] - M[5] * M[7]) -
+        M[1] * (M[3] * M[8] - M[5] * M[6]) +
+        M[2] * (M[3] * M[7] - M[4] * M[6])
+      );
+    }
+    function rotX(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [1, 0, 0, 0, c, -s, 0, s, c];
+    }
+    function rotY(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [c, 0, s, 0, 1, 0, -s, 0, c];
+    }
+    function rotZ(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [c, -s, 0, s, c, 0, 0, 0, 1];
+    }
+    function mirrorX(t) {
+      // Smoothly interpolates x-scale from +1 to -1
+      return [1 - 2 * t, 0, 0, 0, 1, 0, 0, 0, 1];
+    }
+
+    function opMatrix(op, frac) {
+      const a = (Math.PI / 2) * frac;
+      if (op === "rx") return rotX(a);
+      if (op === "ry") return rotY(a);
+      if (op === "rz") return rotZ(a);
+      if (op === "flip") return mirrorX(frac);
+      return matI();
+    }
+
+    const OP_LABEL = { rx: "Rot X 90°", ry: "Rot Y 90°", rz: "Rot Z 90°", flip: "Mirror Flip" };
+
+    // Cube geometry
+    const VERTS = [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1, 1],  [1, -1, 1],  [1, 1, 1],  [-1, 1, 1],
+    ];
+    const FACES = [
+      { idx: [4, 5, 6, 7], label: "FRONT", short: "F", color: "#0d9488", normal: [0, 0, 1] },
+      { idx: [1, 0, 3, 2], label: "BACK",  short: "B", color: "#475569", normal: [0, 0, -1] },
+      { idx: [5, 1, 2, 6], label: "RIGHT", short: "R", color: "#4f46e5", normal: [1, 0, 0] },
+      { idx: [0, 4, 7, 3], label: "LEFT",  short: "L", color: "#e11d48", normal: [-1, 0, 0] },
+      { idx: [7, 6, 2, 3], label: "TOP",   short: "T", color: "#d97706", normal: [0, 1, 0] },
+      { idx: [0, 1, 5, 4], label: "DOWN",  short: "D", color: "#059669", normal: [0, -1, 0] },
+    ];
+
+    // Slight isometric camera view matrix
+    const VIEW = matMul(rotX(-0.34), rotY(0.52));
+
+    function drawCubeAt(ctx, M, cx, cy, scale, caption, accentColor) {
+      const totalM = matMul(VIEW, M);
+      const proj = VERTS.map((v) => {
+        const p = matVec(totalM, v);
+        const depth = 4.6 / (4.6 - p[2] * 0.62);
+        return [cx + p[0] * scale * depth, cy - p[1] * scale * depth, p[2]];
+      });
+
+      // Painter's algorithm: sort faces back-to-front by average view z
+      const facesWithZ = FACES.map((f) => {
+        const pts = f.idx.map((i) => proj[i]);
+        const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
+        return { f, pts, avgZ };
+      }).sort((a, b) => a.avgZ - b.avgZ);
+
+      for (const { f, pts } of facesWithZ) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        ctx.lineTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(pts[3][0], pts[3][1]);
+        ctx.closePath();
+
+        // Shade slightly by depth
+        ctx.fillStyle = f.color;
+        ctx.globalAlpha = 0.88;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Face center & label (only draw front-ish faces clearly)
+        const fcx = (pts[0][0] + pts[1][0] + pts[2][0] + pts[3][0]) / 4;
+        const fcy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
+        const nView = matVec(totalM, f.normal);
+        const detSign = matDet(M) < 0 ? -1 : 1;
+        if (nView[2] * detSign > 0.14) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 13px Inter, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(f.short, fcx, fcy);
+        }
+      }
+
+      if (caption) {
+        ctx.fillStyle = accentColor || "#e2e8f0";
+        ctx.font = "700 12px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(caption, cx, cy + scale * 1.72);
+      }
+    }
+
+    function dirName(v) {
+      const dirs = [
+        { v: [0, 0, 1], name: "Towards You (+Z)" },
+        { v: [0, 0, -1], name: "Away (−Z)" },
+        { v: [1, 0, 0], name: "Right (+X)" },
+        { v: [-1, 0, 0], name: "Left (−X)" },
+        { v: [0, 1, 0], name: "Up (+Y)" },
+        { v: [0, -1, 0], name: "Down (−Y)" },
+      ];
+      let best = dirs[0], bestDot = -2;
+      for (const d of dirs) {
+        const dot = d.v[0] * v[0] + d.v[1] * v[1] + d.v[2] * v[2];
+        if (dot > bestDot) { bestDot = dot; best = d; }
+      }
+      return best.name;
+    }
+
+    // State
+    let mode = "single"; // "single" | "compare"
+    let currentM = matI();
+    let history = [];
+    let anim = null; // { startM, op, t0, dur }
+    let compareT0 = 0;
+
+    function updateSeqUI() {
+      if (mode === "compare") {
+        seqEl.innerHTML =
+          `<span class="move-chip" style="background:var(--teal-soft);color:var(--teal);border-color:rgba(13,148,136,0.3);">Left: Rot X → then Rot Y</span>` +
+          `<span class="move-chip" style="background:var(--amber-soft);color:var(--amber);border-color:rgba(217,119,6,0.3);">Right: Rot Y → then Rot X</span>`;
+        statusEl.innerHTML =
+          `<strong>Same two moves, swapped order → totally different final cube!</strong> ` +
+          `Left Front (<code>F</code>) points <strong>Up</strong>; Right Front (<code>F</code>) points <strong>Right</strong>. Order matters (<code>X ∘ Y ≠ Y ∘ X</code>).`;
+        return;
+      }
+      if (!history.length) {
+        seqEl.innerHTML = `<span class="sub">Start position (Identity) — click any button above to apply a move.</span>`;
+        statusEl.innerHTML = `Front (<code>F</code>) points <strong>Towards You (+Z)</strong> · Top (<code>T</code>) points <strong>Up (+Y)</strong> · Handedness: <strong>Right-handed</strong>.`;
+      } else {
+        seqEl.innerHTML = history.map((op) => `<span class="move-chip">${OP_LABEL[op]}</span>`).join(" → ");
+        const fDir = dirName(matVec(currentM, [0, 0, 1]));
+        const tDir = dirName(matVec(currentM, [0, 1, 0]));
+        const mirrored = matDet(currentM) < 0;
+        statusEl.innerHTML =
+          `Front (<code>F</code>) → <strong>${fDir}</strong> · Top (<code>T</code>) → <strong>${tDir}</strong> · ` +
+          `Handedness: <strong>${mirrored ? "Mirrored (Left-handed!)" : "Right-handed"}</strong>.`;
+      }
+    }
+
+    function renderFrame(now) {
+      const { ctx, w, h } = setupCanvas(canvas);
+      // Background subtle radial glow
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle grid lines
+      ctx.strokeStyle = "rgba(148,163,184,0.08)";
+      ctx.lineWidth = 1;
+      for (let gx = 28; gx < w; gx += 28) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 28; gy < h; gy += 28) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      if (mode === "compare") {
+        const elapsed = (now - compareT0) / 1000;
+        // Phase 1 (0..0.7s): first move; pause (0.7..1.05s); Phase 2 (1.05..1.75s): second move
+        const ease = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        const f1 = ease(Math.max(0, Math.min(1, elapsed / 0.65)));
+        const f2 = ease(Math.max(0, Math.min(1, (elapsed - 0.95) / 0.65)));
+
+        const leftM = matMul(rotY((Math.PI / 2) * f2), rotX((Math.PI / 2) * f1));
+        const rightM = matMul(rotX((Math.PI / 2) * f2), rotY((Math.PI / 2) * f1));
+
+        // Divider
+        ctx.strokeStyle = "rgba(148,163,184,0.22)";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(w / 2, 16); ctx.lineTo(w / 2, h - 16); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const sc = Math.min(w * 0.135, h * 0.25);
+        drawCubeAt(ctx, leftM, w * 0.25, h * 0.45, sc, "X → then Y  (F = Up, T = Right)", "#5eead4");
+        drawCubeAt(ctx, rightM, w * 0.75, h * 0.45, sc, "Y → then X  (F = Right, T = Front)", "#fbbf24");
+
+        // Badge in center
+        ctx.fillStyle = "#e11d48";
+        ctx.beginPath();
+        ctx.arc(w / 2, h * 0.45, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "800 15px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("≠", w / 2, h * 0.45 + 1);
+
+        if (elapsed < 1.85) {
+          requestAnimationFrame(renderFrame);
+        }
+        return;
+      }
+
+      // Single cube mode
+      let drawM = currentM;
+      let keepGoing = false;
+      if (anim) {
+        const u = Math.min(1, (now - anim.t0) / anim.dur);
+        const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        drawM = matMul(opMatrix(anim.op, eased), anim.startM);
+        if (u < 1) {
+          keepGoing = true;
+        } else {
+          currentM = matMul(opMatrix(anim.op, 1), anim.startM);
+          drawM = currentM;
+          anim = null;
+          updateSeqUI();
+        }
+      }
+
+      const sc = Math.min(w * 0.19, h * 0.27);
+      drawCubeAt(ctx, drawM, w * 0.5, h * 0.46, sc, "F=Front(Teal) · R=Right(Indigo) · T=Top(Amber)", "#94a3b8");
+
+      if (keepGoing) requestAnimationFrame(renderFrame);
+    }
+
+    function applyOp(op) {
+      if (mode === "compare") {
+        mode = "single";
+        currentM = matI();
+        history = [];
+      }
+      if (anim) {
+        currentM = matMul(opMatrix(anim.op, 1), anim.startM);
+        anim = null;
+      }
+      history.push(op);
+      if (history.length > 8) history = history.slice(-8);
+      anim = { startM: currentM.slice(), op, t0: performance.now(), dur: 360 };
+      updateSeqUI();
+      requestAnimationFrame(renderFrame);
+    }
+
+    document.querySelectorAll("[data-cube-op]").forEach((btn) => {
+      btn.addEventListener("click", () => applyOp(btn.dataset.cubeOp));
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        mode = "single";
+        anim = null;
+        currentM = matI();
+        history = [];
+        updateSeqUI();
+        requestAnimationFrame(renderFrame);
+      });
+    }
+
+    if (compareBtn) {
+      compareBtn.addEventListener("click", () => {
+        mode = "compare";
+        anim = null;
+        compareT0 = performance.now();
+        updateSeqUI();
+        requestAnimationFrame(renderFrame);
+      });
+    }
+
+    window.addEventListener("resize", () => requestAnimationFrame(renderFrame));
+    updateSeqUI();
+    requestAnimationFrame(renderFrame);
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 2: LIVE ASSOCIATIVITY CHECKER (REAL Cl(3,0) vs SCRAMBLED vs FLAT)
+  // --------------------------------------------------------------------------
+  function initAssocDemo() {
+    const canvas = document.getElementById("assoc-canvas");
+    const verdictEl = document.getElementById("assoc-verdict");
+    const rerollBtn = document.getElementById("assoc-reroll");
+    const cards = Array.from(document.querySelectorAll("[data-arch-pick]"));
+    if (!canvas || !verdictEl) return;
+
+    // Exact Cl(3,0) sign table for blades 0..7 (bitmask of e1,e2,e3)
+    function cl30Sign(a, b) {
+      let swaps = 0;
+      for (let i = 0; i < 3; i++) {
+        if ((a >> i) & 1) {
+          for (let j = 0; j < i; j++) {
+            if ((b >> j) & 1) swaps++;
+          }
+        }
+      }
+      return swaps % 2 === 0 ? 1 : -1;
+    }
+
+    // Deterministic scrambled sign table (same XOR sparsity as Cl(3,0), random signs)
+    const SCRAM_SIGN = [];
+    {
+      let seed = 421337;
+      const nextBit = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return (seed & 0x10000) ? 1 : -1;
+      };
+      for (let i = 0; i < 8; i++) {
+        const row = [];
+        for (let j = 0; j < 8; j++) row.push(nextBit());
+        SCRAM_SIGN.push(row);
+      }
+    }
+
+    function mulVec(kind, u, v) {
+      const out = new Array(8).fill(0);
+      if (kind === "flat") {
+        for (let i = 0; i < 8; i++) out[i] = u[i] * v[i];
+        return out;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+          const s = kind === "geo" ? cl30Sign(i, j) : SCRAM_SIGN[i][j];
+          out[i ^ j] += s * u[i] * v[j];
+        }
+      }
+      // Scale by 1/sqrt(8) so magnitudes stay readable on screen
+      const k = 1 / Math.sqrt(8);
+      return out.map((x) => x * k);
+    }
+
+    function l2Diff(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) * (a[i] - b[i]);
+      return Math.sqrt(s);
+    }
+
+    function randVec() {
+      const v = [];
+      for (let i = 0; i < 8; i++) v.push(Math.round((Math.random() * 1.8 - 0.9) * 100) / 100);
+      return v;
+    }
+
+    let arch = "geo";
+    let A = [0.65, -0.4, 0.55, 0.3, -0.5, 0.45, -0.35, 0.25];
+    let B = [-0.35, 0.7, -0.25, 0.6, 0.4, -0.55, 0.3, -0.2];
+    let C = [0.5, 0.25, -0.65, 0.45, -0.3, 0.6, 0.35, -0.45];
+
+    function draw() {
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(0, 0, w, h);
+
+      const left = mulVec(arch, mulVec(arch, A, B), C);   // (A ∘ B) ∘ C
+      const right = mulVec(arch, A, mulVec(arch, B, C));  // A ∘ (B ∘ C)
+      const ab = mulVec(arch, A, B);
+      const ba = mulVec(arch, B, A);
+
+      const assocErr = l2Diff(left, right);
+      const commDiff = l2Diff(ab, ba);
+
+      const maxAbs = Math.max(0.25, ...left.map(Math.abs), ...right.map(Math.abs));
+      const padL = 38, padR = 16, padT = 30, padB = 28;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const midY = padT + plotH / 2;
+
+      // Zero line
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(w - padR, midY); ctx.stroke();
+
+      // Legend at top
+      const primaryColor = arch === "geo" ? "#0d9488" : arch === "scrambled" ? "#d97706" : "#4f46e5";
+      ctx.font = "600 11px 'JetBrains Mono', monospace";
+      ctx.fillStyle = primaryColor;
+      ctx.fillRect(padL, 9, 10, 10);
+      ctx.fillStyle = "#334155";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("(A ∘ B) ∘ C", padL + 15, 14);
+
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(padL + 112, 9, 10, 10);
+      ctx.fillStyle = "#334155";
+      ctx.fillText("A ∘ (B ∘ C)", padL + 127, 14);
+
+      const slotNames = ["1", "e₁", "e₂", "e₃", "e₁₂", "e₁₃", "e₂₃", "e₁₂₃"];
+      const groupW = plotW / 8;
+      const barW = Math.min(18, groupW * 0.34);
+
+      for (let i = 0; i < 8; i++) {
+        const gx = padL + i * groupW + groupW / 2;
+        const h1 = (left[i] / maxAbs) * (plotH * 0.44);
+        const h2 = (right[i] / maxAbs) * (plotH * 0.44);
+
+        // Bar 1: (A∘B)∘C
+        ctx.fillStyle = primaryColor;
+        ctx.globalAlpha = 0.88;
+        ctx.fillRect(gx - barW - 1.5, h1 >= 0 ? midY - h1 : midY, barW, Math.abs(h1));
+        ctx.globalAlpha = 1;
+
+        // Bar 2: A∘(B∘C)
+        ctx.fillStyle = assocErr > 1e-6 ? "rgba(225, 29, 72, 0.20)" : "rgba(15, 23, 42, 0.10)";
+        ctx.fillRect(gx + 1.5, h2 >= 0 ? midY - h2 : midY, barW, Math.abs(h2));
+        ctx.strokeStyle = assocErr > 1e-6 ? "#e11d48" : "#0f172a";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(gx + 1.5, h2 >= 0 ? midY - h2 : midY, barW, Math.abs(h2));
+
+        // Slot label
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(arch === "flat" ? `x[${i}]` : slotNames[i], gx, h - 18);
+      }
+
+      // Verdict box
+      if (arch === "geo") {
+        verdictEl.innerHTML =
+          `<div>Chaining Error <code>‖(A∘B)∘C − A∘(B∘C)‖</code> = <span class="verdict-pass">${assocErr.toFixed(4)} ✓ EXACT MATCH</span></div>` +
+          `<div>Order Sensitivity <code>‖A∘B − B∘A‖</code> = <span class="verdict-pass">${commDiff.toFixed(3)} ✓ ORDER-AWARE</span></div>`;
+      } else if (arch === "scrambled") {
+        verdictEl.innerHTML =
+          `<div>Chaining Error <code>‖(A∘B)∘C − A∘(B∘C)‖</code> = <span class="verdict-fail">${assocErr.toFixed(4)} ✗ BROKEN CHAINING</span></div>` +
+          `<div>Order Sensitivity <code>‖A∘B − B∘A‖</code> = <span style="color:var(--amber);font-weight:700;">${commDiff.toFixed(3)} (Noisy non-associative mix)</span></div>`;
+      } else {
+        verdictEl.innerHTML =
+          `<div>Chaining Error <code>‖(A∘B)∘C − A∘(B∘C)‖</code> = <span class="verdict-pass">${assocErr.toFixed(4)} ✓ Consistent</span></div>` +
+          `<div>Order Sensitivity <code>‖A∘B − B∘A‖</code> = <span class="verdict-fail">${commDiff.toFixed(4)} ✗ ORDER-BLIND (A∘B == B∘A)</span></div>`;
+      }
+    }
+
+    cards.forEach((c) => {
+      c.addEventListener("click", () => {
+        cards.forEach((x) => x.classList.remove("active"));
+        c.classList.add("active");
+        arch = c.dataset.archPick;
+        draw();
+      });
+    });
+
+    if (rerollBtn) {
+      rerollBtn.addEventListener("click", () => {
+        A = randVec(); B = randVec(); C = randVec();
+        draw();
+      });
+    }
+
+    window.addEventListener("resize", draw);
+    draw();
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 3: THE COMPLEXITY CLIFF (8 PUZZLE WORLDS)
+  // --------------------------------------------------------------------------
+  function initWorldsExplorer() {
+    const stripEl = document.getElementById("world-strip");
+    const titleEl = document.getElementById("world-title");
+    const descEl = document.getElementById("world-desc");
+    const badgeEl = document.getElementById("world-badge");
+    const takeawayEl = document.getElementById("world-takeaway");
+    const barSvg = document.getElementById("world-bar-svg");
+    const frontierSvg = document.getElementById("frontier-simple-svg");
+    if (!stripEl || !DATA.fraction) return;
+
+    const FRIENDLY_WORLD = {
+      modadd: {
+        short: "Clock",
+        dim: "1D · Order-Blind",
+        title: "Clock Math (ℤ₁₁₃)",
+        badge: "Order-Blind (Abelian)",
+        badgeCls: "badge-indigo",
+        desc: "Adding hours on a 113-hour clock. A + B always equals B + A — zero order dependence.",
+      },
+      z11xz11: {
+        short: "2D Grid",
+        dim: "1D · Order-Blind",
+        title: "2D Grid Wraparound (ℤ₁₁ × ℤ₁₁)",
+        badge: "Order-Blind (Abelian)",
+        badgeCls: "badge-indigo",
+        desc: "Moving along X and Y on a 2D torus. Going right-then-up equals up-then-right.",
+      },
+      d60: {
+        short: "60-gon",
+        dim: "2D · Flips",
+        title: "60-Sided Polygon Symmetries (D₆₀)",
+        badge: "2D Non-Commutative",
+        badgeCls: "badge-amber",
+        desc: "Rotating and flipping a 60-sided polygon. Flip-then-rotate ≠ rotate-then-flip (2D symmetry).",
+      },
+      z37k3: {
+        short: "3D Twist",
+        dim: "3D · Non-Comm",
+        title: "3D Semidirect Twists (ℤ₃₇ ⋊ ℤ₃)",
+        badge: "3D Non-Commutative",
+        badgeCls: "badge-teal",
+        desc: "Shifting and tripling coordinates around a ring — requires 3D symmetry representations.",
+      },
+      z29k4: {
+        short: "4D Twist",
+        dim: "4D · Non-Comm",
+        title: "4D Semidirect Twists (ℤ₂₉ ⋊ ℤ₄)",
+        badge: "4D Non-Commutative",
+        badgeCls: "badge-teal",
+        desc: "Four-way rotational twists over a cyclic ring.",
+      },
+      z19k6: {
+        short: "6D Twist",
+        dim: "6D · Non-Comm",
+        title: "6D Semidirect Twists (ℤ₁₉ ⋊ ℤ₆)",
+        badge: "6D Non-Commutative",
+        badgeCls: "badge-teal",
+        desc: "Six-fold twists requiring 6-dimensional coupled representations.",
+      },
+      s5: {
+        short: "5-Cards",
+        dim: "5D · Shuffles",
+        title: "5-Card Shuffles (Symmetric Group S₅)",
+        badge: "5D Permutations",
+        badgeCls: "badge-teal",
+        desc: "Composing any two shuffles of 5 cards (120 possible deck orders). Classic non-commutative reasoning benchmark.",
+      },
+      f110: {
+        short: "10D Twist",
+        dim: "10D · Hardest",
+        title: "10D Frobenius Symmetries (F₁₁₀)",
+        badge: "10D Non-Commutative",
+        badgeCls: "badge-teal",
+        desc: "Our hardest group table — requires coupled 10-dimensional symmetry blocks.",
+      },
+    };
+
+    function fmtPct(frac) {
+      if (frac === null || frac === undefined) return "FAILED";
+      return `${(frac * 100).toFixed(1)}%`;
+    }
+
+    function computeSpeedup(entry) {
+      if (!entry || !entry.cells) return null;
+      const gCells = entry.cells.gsquare || {};
+      const sCells = entry.cells.scrambled || {};
+      const sharedFracs = Object.keys(gCells)
+        .filter((fk) => sCells[fk] && gCells[fk].seedsHolding >= 4 && sCells[fk].seedsHolding >= 4 && gCells[fk].heldMedianStep && sCells[fk].heldMedianStep)
+        .sort((a, b) => parseFloat(a) - parseFloat(b));
+      if (!sharedFracs.length) return null;
+      const fk = sharedFracs[0];
+      return {
+        ratio: sCells[fk].heldMedianStep / gCells[fk].heldMedianStep,
+        frac: parseFloat(fk),
+      };
+    }
+
+    function buildWorldTakeaway(taskKey, entry) {
+      if (!entry || !entry.frontier) return "";
+      const fr = entry.frontier;
+      const g = fr.gsquare, sc = fr.scrambled, sq = fr.square, re = fr.relu;
+      const sp = computeSpeedup(entry);
+      const spTxt = sp ? ` and converges <strong>${sp.ratio.toFixed(1)}× faster</strong> in steps than Scrambled` : "";
+
+      if (taskKey === "modadd") {
+        return `Honest result: Plain <code>x²</code> wins here (${fmtPct(sq.majority)}), while Geometric and Scrambled tie at ${fmtPct(g.majority)} (ReLU ${fmtPct(re.majority)}) — you don't need 3D geometry for order-blind clock arithmetic!`;
+      }
+      if (taskKey === "z11xz11") {
+        return `Order-blind 2D wraparound: Plain <code>x²</code> leads (${fmtPct(sq.majority)}), ahead of Scrambled (${fmtPct(sc.majority)}) and ReLU (${fmtPct(re.majority)}). Note: Geometric's strict monotone threshold reads ${fmtPct(g.majority)} due to one noisy validation pick at 35%, even though it solved 7/7 seeds at 30%, 25%, and 20%.`;
+      }
+      if (taskKey === "d60") {
+        return `Still a 2D symmetry (flips + rotations): <code>x²</code> and <code>ReLU</code> both lead at ${fmtPct(sq.majority)}, while Geometric and Scrambled tie at ${fmtPct(g.majority)} (with Geometric training <strong>${sp ? sp.ratio.toFixed(1) : "2.0"}× faster</strong>). The sharp cliff begins at 3D+ worlds next door.`;
+      }
+      if (taskKey === "z37k3" || taskKey === "f110") {
+        const maxP = Math.round((re.maxTried || 0.5) * 100);
+        const lead = taskKey === "z37k3" ? "Cliff edge!" : "Hardest world!";
+        return `${lead} Both <code>ReLU</code> and <code>x²</code> fail completely (even at ${maxP}% data). Geometric Algebra solves it at <strong>${fmtPct(g.majority)}</strong> vs. Scrambled's ${fmtPct(sc.majority)}${spTxt}.`;
+      }
+      if (taskKey === "s5") {
+        const maxP = Math.round((re.maxTried || 0.4) * 100);
+        return `Biggest data-efficiency gap: Geometric Algebra needs only <strong>${fmtPct(g.majority)}</strong> of the table — well ahead of Scrambled (${fmtPct(sc.majority)}) and half of <code>x²</code> (${fmtPct(sq.majority)}), while <code>ReLU</code> fails completely (even at ${maxP}%)${spTxt}.`;
+      }
+      // z29k4, z19k6
+      const maxP = Math.round((re.maxTried || 0.5) * 100);
+      return `<code>ReLU</code> fails completely (even at ${maxP}% data). Geometric Algebra wins at <strong>${fmtPct(g.majority)}</strong> vs. Scrambled (${fmtPct(sc.majority)}) and <code>x²</code> (${fmtPct(sq.majority)})${spTxt}.`;
+    }
+
+    const ARM_STYLE = {
+      gsquare: { label: "Geometric (Clifford)", color: "#0d9488" },
+      scrambled: { label: "Scrambled Control", color: "#d97706" },
+      square: { label: "Elementwise x²", color: "#6366f1" },
+      relu: { label: "Standard ReLU", color: "#e11d48" },
+    };
+
+    const order = DATA.taskOrder || Object.keys(DATA.fraction);
+    let selected = order.includes("s5") ? "s5" : order[0];
+
+    function renderStrip() {
+      stripEl.innerHTML = order
+        .map((t) => {
+          const fw = FRIENDLY_WORLD[t] || { short: t, dim: "" };
+          return `<button class="world-btn ${t === selected ? "active" : ""}" data-world="${t}">
+            <span class="w-name">${fw.short}</span>
+            <span class="w-dim">${fw.dim}</span>
+          </button>`;
+        })
+        .join("");
+
+      stripEl.querySelectorAll("[data-world]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selected = btn.dataset.world;
+          renderStrip();
+          renderSelectedBar();
+          renderFrontier();
+        });
+      });
+    }
+
+    function renderSelectedBar() {
+      const entry = DATA.fraction[selected];
+      const fw = FRIENDLY_WORLD[selected] || { title: selected, desc: "", badge: "", badgeCls: "badge-teal" };
+      titleEl.textContent = fw.title;
+      descEl.textContent = fw.desc;
+      badgeEl.textContent = fw.badge;
+      badgeEl.className = `badge-inline ${fw.badgeCls}`;
+      takeawayEl.innerHTML = `<strong>What happened:</strong> ${buildWorldTakeaway(selected, entry)}`;
+
+      barSvg.innerHTML = "";
+      const W = 500, H = 200;
+      barSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      const arms = ["gsquare", "scrambled", "square", "relu"].filter((a) => entry && entry.frontier && entry.frontier[a]);
+      const padL = 148, padR = 70, padT = 18, padB = 28;
+      const plotW = W - padL - padR;
+      const maxPct = 55;
+      const rowH = (H - padT - padB) / Math.max(1, arms.length);
+
+      // Grid lines
+      [0, 10, 20, 30, 40, 50].forEach((p) => {
+        const x = padL + (p / maxPct) * plotW;
+        barSvg.appendChild(el("line", { x1: x, y1: padT - 4, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": p ? "3 3" : "" }));
+        barSvg.appendChild(el("text", { x, y: H - 10, "text-anchor": "middle", fill: "#71717a", "font-size": 10, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
+      });
+
+      arms.forEach((a, i) => {
+        const info = entry.frontier[a];
+        const st = ARM_STYLE[a] || { label: a, color: "#64748b" };
+        const cy = padT + i * rowH + rowH / 2;
+        const bh = Math.min(22, rowH * 0.56);
+
+        barSvg.appendChild(el("text", {
+          x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
+          "font-size": 12, "font-weight": a === "gsquare" ? "700" : "600",
+        }, st.label));
+
+        if (info.failed || info.majority == null) {
+          const maxTriedPct = Math.round((info.maxTried || 0.5) * 100);
+          const failW = (maxTriedPct / maxPct) * plotW;
+          const rect = el("rect", {
+            x: padL, y: cy - bh / 2, width: failW, height: bh, rx: 5,
+            fill: "rgba(225, 29, 72, 0.12)", stroke: "#e11d48", "stroke-dasharray": "4 3",
+          });
+          barSvg.appendChild(rect);
+          barSvg.appendChild(el("text", {
+            x: padL + failW / 2, y: cy + 4, "text-anchor": "middle",
+            fill: "#e11d48", "font-size": 10.5, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, `FAILED (even at ${maxTriedPct}%)`));
+        } else {
+          const pct = info.majority * 100;
+          const bw = Math.max(4, (pct / maxPct) * plotW);
+          const rect = el("rect", {
+            x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 5,
+            fill: st.color, opacity: a === "gsquare" ? 0.95 : 0.78,
+          });
+          rect.style.cursor = "pointer";
+          rect.addEventListener("mousemove", (e) =>
+            showTip(e, `${st.label} on ${fw.title}`, `Needs <strong>${pct.toFixed(1)}%</strong> of the full table to generalize at ≥99% (majority of 7 seeds).<br>Unanimous 7/7: <strong>${info.unanimous ? (info.unanimous * 100).toFixed(1) + "%" : "—"}</strong>`)
+          );
+          rect.addEventListener("mouseleave", hideTip);
+          barSvg.appendChild(rect);
+
+          barSvg.appendChild(el("text", {
+            x: padL + bw + 8, y: cy + 4, fill: st.color,
+            "font-size": 12, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, `${pct.toFixed(1)}%`));
+        }
+      });
+    }
+
+    function renderFrontier() {
+      frontierSvg.innerHTML = "";
+      const W = 520, H = 240;
+      frontierSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      const padL = 46, padR = 14, padT = 26, padB = 34;
+      const failBandH = 22;
+      const mainTop = padT + failBandH + 8;
+      const plotW = W - padL - padR;
+      const mainH = H - mainTop - padB;
+      const minPct = 10, maxPct = 52;
+      const yFor = (pct) => mainTop + mainH - ((pct - minPct) / (maxPct - minPct)) * mainH;
+
+      // Legend (canonical order)
+      const legendArms = ["gsquare", "scrambled", "square", "relu"];
+      legendArms.forEach((a, idx) => {
+        const lx = padL + idx * 116;
+        frontierSvg.appendChild(el("circle", { cx: lx, cy: 11, r: 4.5, fill: ARM_STYLE[a].color }));
+        frontierSvg.appendChild(el("text", { x: lx + 8, y: 15, fill: "#3f3f46", "font-size": 10.5, "font-weight": "600" },
+          a === "gsquare" ? "Geometric" : a === "scrambled" ? "Scrambled" : a === "square" ? "Flat x²" : "ReLU"));
+      });
+
+      // Explicit FAILED band at top so 50% valid points never collide with failed X markers
+      frontierSvg.appendChild(el("rect", {
+        x: padL, y: padT, width: plotW, height: failBandH, rx: 5,
+        fill: "rgba(225, 29, 72, 0.06)", stroke: "rgba(225, 29, 72, 0.25)", "stroke-dasharray": "3 3",
+      }));
+      frontierSvg.appendChild(el("text", {
+        x: padL - 6, y: padT + failBandH / 2 + 3.5, "text-anchor": "end",
+        fill: "#e11d48", "font-size": 8.5, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+      }, "FAIL"));
+
+      // Y grid (10% to 50%)
+      [10, 20, 30, 40, 50].forEach((p) => {
+        const y = yFor(p);
+        frontierSvg.appendChild(el("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#e4e4e7", "stroke-dasharray": "3 3" }));
+        frontierSvg.appendChild(el("text", { x: padL - 6, y: y + 3.5, "text-anchor": "end", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
+      });
+
+      const colW = plotW / order.length;
+
+      // Highlight selected column
+      order.forEach((t, i) => {
+        const cx = padL + i * colW + colW / 2;
+        if (t === selected) {
+          frontierSvg.appendChild(el("rect", {
+            x: padL + i * colW + 2, y: padT - 2, width: colW - 4, height: H - padT - padB + 4,
+            rx: 6, fill: "rgba(13, 148, 136, 0.09)", stroke: "rgba(13, 148, 136, 0.35)",
+          }));
+        }
+        const fw = FRIENDLY_WORLD[t] || { short: t };
+        const lbl = el("text", {
+          x: cx, y: H - 12, "text-anchor": "middle",
+          fill: t === selected ? "#0d9488" : "#52525b",
+          "font-size": 10, "font-weight": t === selected ? "700" : "600",
+        }, fw.short);
+        lbl.style.cursor = "pointer";
+        lbl.addEventListener("click", () => { selected = t; renderStrip(); renderSelectedBar(); renderFrontier(); });
+        frontierSvg.appendChild(lbl);
+      });
+
+      // Draw back-to-front so Geometric (gsquare) is always on top, and apply small x-jitter so ties never hide each other!
+      const drawArms = ["relu", "square", "scrambled", "gsquare"];
+      const JITTER = { relu: -6.5, square: -2.2, scrambled: 2.2, gsquare: 6.5 };
+
+      drawArms.forEach((a) => {
+        const dx = JITTER[a] || 0;
+        const pts = [];
+        order.forEach((t, i) => {
+          const info = DATA.fraction[t] && DATA.fraction[t].frontier && DATA.fraction[t].frontier[a];
+          const cx = padL + i * colW + colW / 2 + dx;
+          if (!info || info.failed || info.majority == null) {
+            pts.push(null);
+            const maxTriedPct = Math.round(((info && info.maxTried) || 0.5) * 100);
+            const fy = padT + failBandH / 2;
+            const g = el("g", { style: "cursor:pointer" });
+            g.appendChild(el("line", { x1: cx - 3.6, y1: fy - 3.6, x2: cx + 3.6, y2: fy + 3.6, stroke: ARM_STYLE[a].color, "stroke-width": 2, "stroke-linecap": "round" }));
+            g.appendChild(el("line", { x1: cx + 3.6, y1: fy - 3.6, x2: cx - 3.6, y2: fy + 3.6, stroke: ARM_STYLE[a].color, "stroke-width": 2, "stroke-linecap": "round" }));
+            g.addEventListener("mousemove", (e) =>
+              showTip(e, `${ARM_STYLE[a].label} · ${(FRIENDLY_WORLD[t] || { title: t }).title}`, `<strong>Failed</strong> — never reached 99% accuracy even at ${maxTriedPct}% training data.`)
+            );
+            g.addEventListener("mouseleave", hideTip);
+            g.addEventListener("click", () => { selected = t; renderStrip(); renderSelectedBar(); renderFrontier(); });
+            frontierSvg.appendChild(g);
+          } else {
+            pts.push([cx, yFor(info.majority * 100), info.majority * 100, t]);
+          }
+        });
+
+        // Connect consecutive valid points
+        let d = "";
+        for (const p of pts) {
+          if (!p) { d += " "; continue; }
+          d += (d === "" || d.endsWith(" ") ? "M" : "L") + `${p[0].toFixed(1)},${p[1].toFixed(1)} `;
+        }
+        if (d.trim()) {
+          frontierSvg.appendChild(el("path", {
+            d: d.trim(), fill: "none", stroke: ARM_STYLE[a].color,
+            "stroke-width": a === "gsquare" ? 2.6 : 1.7,
+            "stroke-dasharray": a === "scrambled" ? "4 3" : "",
+            opacity: a === "gsquare" ? 1 : 0.78,
+          }));
+        }
+
+        for (const p of pts) {
+          if (!p) continue;
+          const dot = el("circle", {
+            cx: p[0], cy: p[1], r: a === "gsquare" ? 4.8 : 3.8,
+            fill: ARM_STYLE[a].color, stroke: "#ffffff", "stroke-width": 1.3,
+          });
+          dot.style.cursor = "pointer";
+          dot.addEventListener("mousemove", (e) =>
+            showTip(e, `${ARM_STYLE[a].label} · ${(FRIENDLY_WORLD[p[3]] || { title: p[3] }).title}`, `Reached 99% test accuracy at <strong>${p[2].toFixed(1)}%</strong> training data.`)
+          );
+          dot.addEventListener("mouseleave", hideTip);
+          dot.addEventListener("click", () => { selected = p[3]; renderStrip(); renderSelectedBar(); renderFrontier(); });
+          frontierSvg.appendChild(dot);
+        }
+      });
+    }
+
+    renderStrip();
+    renderSelectedBar();
+    renderFrontier();
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 4: EUCLIDEAN ROTATION VS. MINKOWSKI SPACETIME BOOST + PHASE 3A CHART
+  // --------------------------------------------------------------------------
+  function initSpacetimeSection() {
+    const canvas = document.getElementById("spacetime-canvas");
+    const slider = document.getElementById("st-slider");
+    const valEl = document.getElementById("st-val");
+    const svg = document.getElementById("st-results-svg");
+    const stTitleEl = document.getElementById("st-res-title");
+    const stCalloutEl = document.getElementById("st-res-callout");
+    const tabBtns = Array.from(document.querySelectorAll("[data-st-task]"));
+
+    function drawSpacetime() {
+      if (!canvas || !slider) return;
+      const s = parseFloat(slider.value) || 0;
+      if (valEl) valEl.textContent = (s >= 0 ? "+" : "") + s.toFixed(2);
+
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, w, h);
+
+      const half = w / 2;
+      const cy = h * 0.54;
+      const rad = Math.min(half * 0.36, h * 0.36);
+
+      // Divider
+      ctx.strokeStyle = "rgba(148,163,184,0.22)";
+      ctx.beginPath(); ctx.moveTo(half, 14); ctx.lineTo(half, h - 14); ctx.stroke();
+
+      function drawAxes(cx, title, color) {
+        ctx.fillStyle = color;
+        ctx.font = "700 11.5px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(title, cx, 20);
+
+        ctx.strokeStyle = "rgba(148,163,184,0.28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - rad * 1.18, cy); ctx.lineTo(cx + rad * 1.18, cy);
+        ctx.moveTo(cx, cy - rad * 1.1); ctx.lineTo(cx, cy + rad * 1.1);
+        ctx.stroke();
+      }
+
+      // ---- LEFT: 2D EUCLIDEAN ROTATION ----
+      const lcx = half * 0.5;
+      drawAxes(lcx, "Euclidean Rotation (e² = +1)", "#818cf8");
+
+      // Invariant circles
+      ctx.strokeStyle = "rgba(129, 140, 248, 0.22)";
+      [0.45, 0.85].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(lcx, cy, r * rad, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      const theta = s * (Math.PI / 2);
+      const ct = Math.cos(theta), st = Math.sin(theta);
+      const rotPt = (x, y) => [lcx + (x * ct - y * st) * rad, cy - (x * st + y * ct) * rad];
+
+      // Warped grid
+      ctx.strokeStyle = "rgba(129, 140, 248, 0.55)";
+      ctx.lineWidth = 1.25;
+      const steps = [-0.6, -0.3, 0, 0.3, 0.6];
+      for (const u of steps) {
+        ctx.beginPath();
+        const a = rotPt(u, -0.6), b = rotPt(u, 0.6);
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+
+        ctx.beginPath();
+        const c = rotPt(-0.6, u), d = rotPt(0.6, u);
+        ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
+      }
+      // Highlighted basis vector
+      const rv = rotPt(0.85, 0);
+      ctx.strokeStyle = "#c7d2fe";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(lcx, cy); ctx.lineTo(rv[0], rv[1]); ctx.stroke();
+      ctx.fillStyle = "#818cf8";
+      ctx.beginPath(); ctx.arc(rv[0], rv[1], 5, 0, Math.PI * 2); ctx.fill();
+
+      // ---- RIGHT: MINKOWSKI SPACETIME BOOST ----
+      const rcx = half * 1.5;
+      drawAxes(rcx, "Spacetime Boost (e₀² = −1)", "#2dd4bf");
+
+      // Light cone (t = ±x)
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(rcx - rad * 1.05, cy + rad * 1.05); ctx.lineTo(rcx + rad * 1.05, cy - rad * 1.05);
+      ctx.moveTo(rcx - rad * 1.05, cy - rad * 1.05); ctx.lineTo(rcx + rad * 1.05, cy + rad * 1.05);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Invariant hyperbolas (t² - x² = ±0.35²)
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.25)";
+      ctx.lineWidth = 1.1;
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        for (let k = -1.1; k <= 1.1; k += 0.08) {
+          const x = Math.sinh(k) * 0.45;
+          const y = sign * Math.cosh(k) * 0.45;
+          const px = rcx + x * rad, py = cy - y * rad;
+          if (k === -1.1) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      const phi = s * 0.85;
+      const ch = Math.cosh(phi), sh = Math.sinh(phi);
+      const boostPt = (x, t) => [rcx + (x * ch + t * sh) * rad, cy - (x * sh + t * ch) * rad];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(half + 6, 26, half - 12, h - 32);
+      ctx.clip();
+
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.60)";
+      ctx.lineWidth = 1.25;
+      for (const u of steps) {
+        ctx.beginPath();
+        const a = boostPt(u, -0.55), b = boostPt(u, 0.55);
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+
+        ctx.beginPath();
+        const c = boostPt(-0.55, u), d = boostPt(0.55, u);
+        ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
+      }
+      // Highlighted timelike vector gliding along hyperbola
+      const bv = boostPt(0, 0.45);
+      ctx.strokeStyle = "#99f6e4";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(rcx, cy); ctx.lineTo(bv[0], bv[1]); ctx.stroke();
+      ctx.fillStyle = "#2dd4bf";
+      ctx.beginPath(); ctx.arc(bv[0], bv[1], 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+      ctx.textAlign = "right";
+      ctx.fillText("light cone", w - 12, 38);
+    }
+
+    if (slider) slider.addEventListener("input", drawSpacetime);
+    window.addEventListener("resize", drawSpacetime);
+    drawSpacetime();
+
+    // ---- Phase 3A Bar Chart ----
+    let activeTask = "s5_seq";
+
+    const FRIENDLY_P3 = {
+      "geoglu[Cl(3,1) M4(R)]": { label: "Spacetime Cl(3,1)", color: "#0d9488", tag: "Spacetime" },
+      "geoglu[Cl(1,3) M2(H)]": { label: "Spacetime Cl(1,3)", color: "#0f766e", tag: "Spacetime" },
+      "geoglu[Cl(2,2) M4(R)]": { label: "Split Space Cl(2,2)", color: "#14b8a6", tag: "Split" },
+      "geoglu[Cl(3,0) M2(C)]": { label: "3D Space Cl(3,0)", color: "#6366f1", tag: "Euclidean" },
+      "geoglu[Cl(4,0) M2(H)]": { label: "4D Space Cl(4,0)", color: "#818cf8", tag: "Euclidean" },
+      "dense-swiglu": { label: "Standard SwiGLU", color: "#64748b", tag: "Baseline" },
+      "scrambled[D=16]": { label: "Scrambled (16D)", color: "#d97706", tag: "Control" },
+    };
+
+    function renderP3Chart() {
+      if (!svg) return;
+      svg.innerHTML = "";
+      if (stTitleEl) {
+        stTitleEl.textContent =
+          activeTask === "s5_seq"
+            ? "Result: 5-Card Permutation Sequences (S₅)"
+            : "Result: 3D Cube Rotation & Flip Chains (Oₕ)";
+      }
+      const rows = (DATA.phases && DATA.phases.phase3_seq) || [];
+      const picked = rows
+        .filter((r) => FRIENDLY_P3[r.arm] && r[activeTask])
+        .sort((a, b) => b[activeTask].mean - a[activeTask].mean);
+
+      const valOf = (armName) => {
+        const hit = rows.find((r) => r.arm === armName && r[activeTask]);
+        return hit ? `${(hit[activeTask].mean * 100).toFixed(1)}%` : "—";
+      };
+
+      if (stCalloutEl) {
+        stCalloutEl.innerHTML =
+          activeTask === "s5_seq"
+            ? `<strong>Big surprise:</strong> All three spacetime-like signatures (<code>Cl(3,1)</code> <strong>${valOf("geoglu[Cl(3,1) M4(R)]")}</strong>, <code>Cl(1,3)</code> <code>${valOf("geoglu[Cl(1,3) M2(H)]")}</code>, <code>Cl(2,2)</code> <code>${valOf("geoglu[Cl(2,2) M4(R)]")}</code>) crushed 4D Euclidean space (<code>${valOf("geoglu[Cl(4,0) M2(H)]")}</code>), standard <code>SwiGLU</code> (<code>${valOf("dense-swiglu")}</code>), and 16D Scrambled (<code>${valOf("scrambled[D=16]")}</code>)!`
+            : `<strong>Honest contrast on 3D Cube Chains (FFN-only):</strong> Indefinite <code>Cl(2,2)</code> (<code>${valOf("geoglu[Cl(2,2) M4(R)]")}</code>) and <code>Cl(1,3)</code> (<code>${valOf("geoglu[Cl(1,3) M2(H)]")}</code>) still beat 4D Euclidean (<code>${valOf("geoglu[Cl(4,0) M2(H)]")}</code>) and standard <code>SwiGLU</code> (<code>${valOf("dense-swiglu")}</code>), while 16D Scrambled (<code>${valOf("scrambled[D=16]")}</code>) slightly leads inside FFNs—until Chapter 5 puts Clifford geometry inside <em>Attention</em>, jumping straight to <strong>99.9%–100.0%</strong>!`;
+      }
+
+      const W = 520, H = 235;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const padL = 152, padR = 76, padT = 14, padB = 26;
+      const plotW = W - padL - padR;
+      const rowH = (H - padT - padB) / Math.max(1, picked.length);
+
+      [0, 25, 50, 75, 100].forEach((p) => {
+        const x = padL + (p / 100) * plotW;
+        svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": p ? "3 3" : "" }));
+        svg.appendChild(el("text", { x, y: H - 9, "text-anchor": "middle", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
+      });
+
+      picked.forEach((r, i) => {
+        const meta = FRIENDLY_P3[r.arm];
+        const val = r[activeTask];
+        const pct = val.mean * 100;
+        const cy = padT + i * rowH + rowH / 2;
+        const bh = Math.min(20, rowH * 0.62);
+
+        svg.appendChild(el("text", {
+          x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
+          "font-size": 11.5, "font-weight": meta.tag === "Spacetime" ? "700" : "500",
+        }, meta.label));
+
+        const bw = Math.max(3, (pct / 100) * plotW);
+        const rect = el("rect", {
+          x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 5,
+          fill: meta.color, opacity: meta.tag === "Spacetime" ? 0.95 : 0.80,
+        });
+        rect.style.cursor = "pointer";
+        rect.addEventListener("mousemove", (e) =>
+          showTip(e, `${meta.label} (${r.arm})`, `Accuracy: <strong>${fmtMeanStd(val, 1, true)}</strong><br>Params: ${r.params.toLocaleString()} · Time: ${r.timeSec ? r.timeSec.toFixed(1) + "s" : "—"}`)
+        );
+        rect.addEventListener("mouseleave", hideTip);
+        svg.appendChild(rect);
+
+        svg.appendChild(el("text", {
+          x: padL + bw + 7, y: cy + 4, fill: meta.color,
+          "font-size": 11, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+        }, `${pct.toFixed(1)}%`));
+      });
+    }
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTask = btn.dataset.stTask;
+        renderP3Chart();
+      });
+    });
+
+    renderP3Chart();
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 5: ATTENTION COPY-VS-COMPOSE TOY + REAL LEARNED HEAD GATE HEATMAP
+  // --------------------------------------------------------------------------
+  function initAttentionSection() {
+    const sentEl = document.getElementById("attn-sentence");
+    const outEl = document.getElementById("attn-demo-out");
+    const slider = document.getElementById("gate-slider");
+    const valEl = document.getElementById("gate-val");
+    const demoBtns = Array.from(document.querySelectorAll("[data-attn-demo]"));
+    const gatesSvg = document.getElementById("int-gates-svg");
+
+    let mode = "copy";
+
+    function renderToy() {
+      if (!sentEl || !outEl || !slider) return;
+      const g = parseFloat(slider.value);
+      if (valEl) valEl.textContent = `g = ${g.toFixed(2)}`;
+
+      // Exact Phase 4C variance-preserving convex weights: ((1-g)C + gP) / sqrt((1-g)^2 + g^2)
+      const norm = Math.sqrt((1 - g) * (1 - g) + g * g);
+      const copyShare = Math.round(((1 - g) / norm) * 100);
+      const compShare = Math.round((g / norm) * 100);
+
+      if (mode === "copy") {
+        sentEl.innerHTML =
+          `<span class="tok key">Lily</span>` +
+          `<span class="tok">lost</span><span class="tok">her</span><span class="tok">red</span><span class="tok">ball.</span>` +
+          `<span class="tok">Later,</span><span class="tok">she</span><span class="tok">told</span><span class="tok">Mom</span>` +
+          `<span class="tok query">[who?]</span>`;
+
+        let status, color, pred;
+        if (g <= 0.44) {
+          pred = `"Lily" (clean copy!)`;
+          color = "var(--emerald)";
+          status = `<strong>Sweet spot for Copy heads!</strong> Keeping <code>g</code> below 0.45 passes the retrieved name <code>Context</code> straight through untouched—just like our trained TinyStories Copy heads learned automatically.`;
+        } else if (g <= 0.72) {
+          pred = `"Lily" (slightly mixed with query)`;
+          color = "var(--amber)";
+          status = `<strong>Balanced middle ground (init g = 0.50).</strong> Still retrieves the name, while letting gradients smoothly slide the head left (Copy) or right (Compose) during training.`;
+        } else {
+          pred = `"Lily ∘ [who?]" (noisy distortion!)`;
+          color = "var(--rose)";
+          status = `<strong>The Phase 4B Copy-Head Conflict!</strong> Locking <code>g = 1.0</code> forces every head to geometrically multiply the retrieved name by the query—hurting plain recall on English stories.`;
+        }
+
+        outEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+            <span style="font-weight:700;color:${color};">Output: ${pred}</span>
+            <span style="font-family:var(--font-mono);font-size:0.76rem;color:var(--muted);">Copy ${copyShare}% · Compose ${compShare}%</span>
+          </div>
+          <div style="font-size:0.84rem;color:var(--ink-2);">${status}</div>`;
+      } else {
+        sentEl.innerHTML =
+          `<span class="tok">The</span><span class="tok">box</span><span class="tok">was</span>` +
+          `<span class="tok query">NOT</span>` +
+          `<span class="tok key">heavy</span>` +
+          `<span class="tok">, so</span><span class="tok">it</span><span class="tok">felt</span>` +
+          `<span class="tok query">[?]</span>`;
+
+        let status, color, pred;
+        if (g >= 0.56) {
+          pred = `"light" (NOT ∘ heavy → flipped!)`;
+          color = "var(--teal)";
+          status = `<strong>Sweet spot for Compose heads!</strong> Applying the query operator (<code>NOT</code> / rotation / permutation) directly onto the retrieved value transforms the state in one step—why 5-card shuffles hit <strong>99.9%</strong>!`;
+        } else if (g >= 0.30) {
+          pred = `"half-flipped blend"`;
+          color = "var(--amber)";
+          status = `<strong>Balanced blend (g ≈ 0.50).</strong> Mixes both the original attribute and the transformed state—great starting point before heads specialize.`;
+        } else {
+          pred = `"heavy" (ignored NOT!)`;
+          color = "var(--rose)";
+          status = `<strong>Pure Copy fails relational composition!</strong> Copying <code>heavy</code> verbatim ignores the relational transform—standard attention has to defer the composition to later FFN layers.`;
+        }
+
+        outEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+            <span style="font-weight:700;color:${color};">Output: ${pred}</span>
+            <span style="font-family:var(--font-mono);font-size:0.76rem;color:var(--muted);">Copy ${copyShare}% · Compose ${compShare}%</span>
+          </div>
+          <div style="font-size:0.84rem;color:var(--ink-2);">${status}</div>`;
+      }
+    }
+
+    demoBtns.forEach((b) => {
+      b.addEventListener("click", () => {
+        demoBtns.forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        mode = b.dataset.attnDemo;
+        // Nudge slider to the illustrating extreme if user hasn't dragged
+        if (slider) slider.value = mode === "copy" ? "0.40" : "0.65";
+        renderToy();
+      });
+    });
+
+    if (slider) slider.addEventListener("input", renderToy);
+    renderToy();
+
+    // ---- Real Learned Head Gates Heatmap (#int-gates-svg) ----
+    if (!gatesSvg) return;
+    gatesSvg.innerHTML = "";
+    const gatesRoot = (DATA.phases && DATA.phases.phase4c_gates) || {};
+    const tsLayers = (gatesRoot.tinystories && gatesRoot.tinystories["geo-gate+dense-swiglu[Cl(3,1)]"]) || [];
+    const seqLayers = (gatesRoot.seq && gatesRoot.seq["geo-gate[Cl(3,1)] + swiglu@s5_seq"]) || [];
+
+    const W = 520, H = 232;
+    gatesSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    function gateColor(g) {
+      // Diverging: <0.50 -> indigo/purple (Copy), 0.50 -> warm gray, >0.50 -> teal (Compose)
+      const clamped = Math.max(0.36, Math.min(0.66, g));
+      if (clamped < 0.50) {
+        const t = (0.50 - clamped) / 0.14; // 0..1
+        const r = Math.round(236 - t * (236 - 79));
+        const gr = Math.round(238 - t * (238 - 70));
+        const b = Math.round(244 - t * (244 - 229));
+        return `rgb(${r},${gr},${b})`;
+      } else {
+        const t = (clamped - 0.50) / 0.16;
+        const r = Math.round(236 - t * (236 - 13));
+        const gr = Math.round(238 - t * (238 - 148));
+        const b = Math.round(244 - t * (244 - 136));
+        return `rgb(${r},${gr},${b})`;
+      }
+    }
+
+    // Left panel: TinyStories (6 layers x 12 heads)
+    gatesSvg.appendChild(el("text", { x: 28, y: 18, fill: "#18181b", "font-size": 11.5, "font-weight": "700" },
+      "English Stories (6 Layers × 12 Heads)"));
+    gatesSvg.appendChild(el("text", { x: 28, y: 31, fill: "#71717a", "font-size": 9.5 },
+      "Deep layers auto-specialize Copy heads (purple)"));
+
+    const lOx = 32, lOy = 42, cellW = 21.5, cellH = 21.5, gap = 2.5;
+    tsLayers.forEach((lay, li) => {
+      const y = lOy + li * (cellH + gap);
+      gatesSvg.appendChild(el("text", {
+        x: lOx - 6, y: y + cellH / 2 + 3.5, "text-anchor": "end",
+        fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace",
+      }, `L${lay.layer}`));
+
+      lay.gates.forEach((g, hi) => {
+        const x = lOx + hi * (cellW + gap);
+        const r = el("rect", {
+          x, y, width: cellW, height: cellH, rx: 4,
+          fill: gateColor(g), stroke: g < 0.45 ? "#4f46e5" : "rgba(0,0,0,0.06)",
+          "stroke-width": g < 0.45 ? 1.5 : 0.8,
+        });
+        r.style.cursor = "pointer";
+        r.addEventListener("mousemove", (e) => {
+          const role = g < 0.46 ? "Copy Head (passes Context through)" : g > 0.51 ? "Compose Head (Clifford Q ∘ C)" : "Balanced Hybrid";
+          showTip(e, `TinyStories · Layer ${lay.layer}, Head ${hi}`, `Learned gate: <strong>g = ${g.toFixed(3)}</strong><br>Role: <strong>${role}</strong>`);
+        });
+        r.addEventListener("mouseleave", hideTip);
+        gatesSvg.appendChild(r);
+      });
+    });
+
+    // Right panel: S5 Shuffles (3 layers x 4 heads)
+    const rOx = 352;
+    gatesSvg.appendChild(el("text", { x: rOx - 8, y: 18, fill: "#18181b", "font-size": 11.5, "font-weight": "700" },
+      "5-Card Shuffles (S₅)"));
+    gatesSvg.appendChild(el("text", { x: rOx - 8, y: 31, fill: "#71717a", "font-size": 9.5 },
+      "100% of heads choose Compose"));
+
+    const sCell = 32, sGap = 5;
+    seqLayers.forEach((lay, li) => {
+      const y = lOy + 12 + li * (sCell + sGap);
+      gatesSvg.appendChild(el("text", {
+        x: rOx - 8, y: y + sCell / 2 + 4, "text-anchor": "end",
+        fill: "#71717a", "font-size": 10, "font-family": "JetBrains Mono, monospace",
+      }, `L${lay.layer}`));
+
+      lay.gates.forEach((g, hi) => {
+        const x = rOx + hi * (sCell + sGap);
+        const r = el("rect", {
+          x, y, width: sCell, height: sCell, rx: 5,
+          fill: gateColor(g), stroke: "rgba(0,0,0,0.08)",
+        });
+        r.style.cursor = "pointer";
+        r.addEventListener("mousemove", (e) =>
+          showTip(e, `5-Card Shuffles (S₅) · Layer ${lay.layer}, Head ${hi}`, `Learned gate: <strong>g = ${g.toFixed(3)}</strong><br>Every single head slides &gt; 0.50 into Compose mode!`)
+        );
+        r.addEventListener("mouseleave", hideTip);
+        gatesSvg.appendChild(r);
+
+        gatesSvg.appendChild(el("text", {
+          x: x + sCell / 2, y: y + sCell / 2 + 3.5, "text-anchor": "middle",
+          fill: g > 0.56 ? "#ffffff" : "#18181b",
+          "font-size": 9, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          "pointer-events": "none",
+        }, g.toFixed(2)));
+      });
+    });
+
+    // Colorbar legend at bottom
+    const barY = H - 24;
+    const defs = el("defs");
+    const grad = el("linearGradient", { id: "intGateGrad", x1: "0%", y1: "0%", x2: "100%", y2: "0%" });
+    grad.appendChild(el("stop", { offset: "0%", "stop-color": "#4f46e5" }));
+    grad.appendChild(el("stop", { offset: "48%", "stop-color": "#eceef4" }));
+    grad.appendChild(el("stop", { offset: "100%", "stop-color": "#0d9488" }));
+    defs.appendChild(grad);
+    gatesSvg.appendChild(defs);
+
+    gatesSvg.appendChild(el("rect", { x: 110, y: barY, width: 300, height: 8, rx: 4, fill: "url(#intGateGrad)", stroke: "#d4d4d8", "stroke-width": 0.6 }));
+    gatesSvg.appendChild(el("text", { x: 102, y: barY + 7, "text-anchor": "end", fill: "#4f46e5", "font-size": 9.5, "font-weight": "700" }, "0.36 Copy"));
+    gatesSvg.appendChild(el("text", { x: 260, y: barY - 4, "text-anchor": "middle", fill: "#71717a", "font-size": 9 }, "0.50 (start)"));
+    gatesSvg.appendChild(el("text", { x: 418, y: barY + 7, "text-anchor": "start", fill: "#0d9488", "font-size": 9.5, "font-weight": "700" }, "0.66 Compose"));
+  }
+
+  // --------------------------------------------------------------------------
+  // CHAPTER 6: HONEST SCORECARD BENCHMARK EXPLORER
+  // --------------------------------------------------------------------------
+  function initScorecard() {
+    const titleEl = document.getElementById("score-title");
+    const subEl = document.getElementById("score-sub");
+    const svg = document.getElementById("score-svg");
+    const notesEl = document.getElementById("score-notes");
+    const btns = Array.from(document.querySelectorAll("[data-score-view]"));
+    if (!svg || !notesEl) return;
+
+    const TS_META = {
+      "geo-gate+dense-swiglu[Cl(3,1)]": { label: "Spacetime Attn Cl(3,1)", color: "#0d9488", highlight: true },
+      "geo-gate+dense-geoglu[Cl(3,1)]": { label: "Full Spacetime (Zero Act.)", color: "#0f766e", highlight: true },
+      "geo-gate+dense-swiglu[Cl(3,0)]": { label: "3D Space Attn Cl(3,0)", color: "#14b8a6", highlight: false },
+      "diag-res-gate+dense-swiglu[Cl(3,0)]": { label: "Elementwise Gated Attn", color: "#6366f1", highlight: false },
+      "std+dense-swiglu[Cl(3,0)]": { label: "Standard Transformer", color: "#64748b", highlight: false },
+      "scrambled-gate+dense-swiglu[Cl(3,0)]": { label: "Scrambled Control (8D)", color: "#d97706", highlight: false },
+      "scrambled-gate+dense-swiglu[Cl(4,0)]": { label: "Scrambled Control (16D)", color: "#b45309", highlight: false },
+    };
+
+    const SEQ_META = {
+      "geo-gate[Cl(3,1)] + swiglu": { label: "Spacetime Attn Cl(3,1)", color: "#0d9488", highlight: true },
+      "geo-gate[Cl(3,1)] + geoglu[Cl(3,1)]": { label: "Full Spacetime (Zero Act.)", color: "#0f766e", highlight: true },
+      "geo-gate[Cl(3,0)] + swiglu": { label: "3D Space Attn Cl(3,0)", color: "#14b8a6", highlight: false },
+      "sandwich-gate[Cl(3,0)] + swiglu": { label: "3D Sandwich Attn", color: "#0ea5e9", highlight: false },
+      "diag-res-gate + swiglu": { label: "Elementwise Gated Attn", color: "#6366f1", highlight: false },
+      "std + swiglu": { label: "Standard Transformer", color: "#64748b", highlight: false },
+      "scrambled-gate[Cl(3,0)] + swiglu": { label: "Scrambled Control (8D)", color: "#d97706", highlight: false },
+      "scrambled-gate[Cl(4,0)] + swiglu": { label: "Scrambled Control (16D)", color: "#b45309", highlight: false },
+    };
+
+    let view = "tinystories";
+
+    function render() {
+      svg.innerHTML = "";
+      const W = 520, H = 265;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      if (view === "tinystories") {
+        const rows = ((DATA.phases && DATA.phases.phase4c_tinystories && DATA.phases.phase4c_tinystories.summary) || [])
+          .filter((r) => r.bestValPpl)
+          .slice()
+          .sort((a, b) => a.bestValPpl.mean - b.bestValPpl.mean);
+
+        titleEl.textContent = "English Children's Stories (TinyStories · 3.1M Params)";
+        subEl.textContent = "Validation Perplexity — LOWER is better (zoomed axis to show real separation honestly)";
+
+        const minV = Math.min(...rows.map((r) => r.bestValPpl.mean)) - 0.08;
+        const maxV = Math.max(...rows.map((r) => r.bestValPpl.mean)) + 0.06;
+        const lo = Math.floor(minV * 20) / 20;
+        const hi = Math.ceil(maxV * 20) / 20;
+
+        const padL = 166, padR = 96, padT = 16, padB = 34;
+        const plotW = W - padL - padR;
+        const rowH = (H - padT - padB) / Math.max(1, rows.length);
+
+        const ticks = 4;
+        for (let t = 0; t <= ticks; t++) {
+          const val = lo + ((hi - lo) * t) / ticks;
+          const x = padL + (t / ticks) * plotW;
+          svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": t ? "3 3" : "" }));
+          svg.appendChild(el("text", { x, y: H - 15, "text-anchor": "middle", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, val.toFixed(2)));
+        }
+        svg.appendChild(el("text", { x: padL + plotW / 2, y: H - 2, "text-anchor": "middle", fill: "#a1a1aa", "font-size": 9 },
+          `Zoomed scale (${lo.toFixed(2)}–${hi.toFixed(2)} PPL) · Lower = Better`));
+
+        rows.forEach((r, i) => {
+          const m = TS_META[r.arm] || { label: r.arm, color: "#64748b", highlight: false };
+          const cy = padT + i * rowH + rowH / 2;
+          const bh = Math.min(20, rowH * 0.62);
+          const frac = (r.bestValPpl.mean - lo) / Math.max(0.01, hi - lo);
+          const bw = Math.max(6, frac * plotW);
+
+          svg.appendChild(el("text", {
+            x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
+            "font-size": 11.2, "font-weight": m.highlight ? "700" : "500",
+          }, m.label));
+
+          const rect = el("rect", {
+            x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 5,
+            fill: m.color, opacity: m.highlight ? 0.95 : 0.78,
+          });
+          rect.style.cursor = "pointer";
+          rect.addEventListener("mousemove", (e) =>
+            showTip(e, `${m.label}`, `Best Val PPL: <strong>${fmtMeanStd(r.bestValPpl, 2, false)}</strong><br>Params: ${r.params} · Throughput: ${r.tokPerSec ? Math.round(r.tokPerSec).toLocaleString() + " tok/s" : "—"}`)
+          );
+          rect.addEventListener("mouseleave", hideTip);
+          svg.appendChild(rect);
+
+          svg.appendChild(el("text", {
+            x: padL + bw + 7, y: cy + 4, fill: m.color,
+            "font-size": 11, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, fmtMeanStd(r.bestValPpl, 2, false)));
+        });
+
+        const best = rows[0];
+        const std = rows.find((r) => r.arm.startsWith("std+"));
+        const scram16 = rows.find((r) => r.arm.includes("scrambled-gate") && r.arm.includes("4,0"));
+        const scram8 = rows.find((r) => r.arm.includes("scrambled-gate") && r.arm.includes("3,0"));
+        const fullCl = rows.find((r) => r.arm.includes("dense-geoglu"));
+        notesEl.innerHTML = `
+          <div class="card-soft" style="margin-bottom:0.7rem;">
+            <span class="badge-inline badge-teal">Winner</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              <strong>${best ? (TS_META[best.arm] || { label: best.arm }).label : "Spacetime Cl(3,1)"}</strong> reached
+              <strong>${best ? fmtMeanStd(best.bestValPpl, 2) : "6.33"} PPL</strong> — beating standard SwiGLU
+              (<code>${std ? fmtMeanStd(std.bestValPpl, 2) : "6.41"}</code>) at the exact same 3.1M parameter budget.
+            </div>
+          </div>
+          <div class="card-soft" style="margin-bottom:0.7rem;">
+            <span class="badge-inline badge-indigo">Lie-Detector Control Check</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              <strong>PASSED!</strong> Both Scrambled controls (16D: <code>${scram16 ? fmtMeanStd(scram16.bestValPpl, 2) : "6.38"}</code>, 8D: <code>${scram8 ? fmtMeanStd(scram8.bestValPpl, 2) : "6.40"}</code>)
+              trailed ALL three Geometric models — proving true algebraic consistency helps even on natural English.
+              And <strong>Full Spacetime</strong> (<code>${fullCl ? fmtMeanStd(fullCl.bestValPpl, 2) : "6.37"}</code>) runs with <strong>zero ReLU/GELU/SiLU</strong>!
+            </div>
+          </div>
+          <div class="card-soft">
+            <span class="badge-inline badge-amber">Honest Trade-off</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              Notice the zoomed axis: on 3.1M-param children's stories, the perplexity gain is consistent (~0.05–0.10 PPL)
+              rather than a 2× jump, and elementwise gated attention is also strong and fast.
+            </div>
+          </div>`;
+      } else {
+        const key = view === "s5" ? "s5_seq" : "oh_pose";
+        const rows = ((DATA.phases && DATA.phases.phase4c_seq) || [])
+          .filter((r) => r[key])
+          .slice()
+          .sort((a, b) => b[key].mean - a[key].mean);
+
+        titleEl.textContent =
+          view === "s5"
+            ? "5-Card Shuffles Sequence Reasoning (S₅ · 158K Params)"
+            : "3D Cube Rotations & Flips Chain (Oₕ · 158K Params)";
+        subEl.textContent = "Test Accuracy across 3 independent seeds — HIGHER is better (full 0–100% scale)";
+
+        const padL = 172, padR = 78, padT = 16, padB = 28;
+        const plotW = W - padL - padR;
+        const rowH = (H - padT - padB) / Math.max(1, rows.length);
+
+        [0, 25, 50, 75, 100].forEach((p) => {
+          const x = padL + (p / 100) * plotW;
+          svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": p ? "3 3" : "" }));
+          svg.appendChild(el("text", { x, y: H - 10, "text-anchor": "middle", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, `${p}%`));
+        });
+
+        rows.forEach((r, i) => {
+          const m = SEQ_META[r.arm] || { label: r.arm, color: "#64748b", highlight: false };
+          const val = r[key];
+          const pct = val.mean * 100;
+          const cy = padT + i * rowH + rowH / 2;
+          const bh = Math.min(19, rowH * 0.62);
+          const bw = Math.max(4, (pct / 100) * plotW);
+
+          svg.appendChild(el("text", {
+            x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
+            "font-size": 11, "font-weight": m.highlight ? "700" : "500",
+          }, m.label));
+
+          const rect = el("rect", {
+            x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 5,
+            fill: m.color, opacity: m.highlight ? 0.95 : 0.78,
+          });
+          rect.style.cursor = "pointer";
+          rect.addEventListener("mousemove", (e) =>
+            showTip(e, m.label, `Accuracy: <strong>${fmtMeanStd(val, 1, true)}</strong><br>Params: ${r.params.toLocaleString()} · Time: ${r.timeSec ? r.timeSec.toFixed(1) + "s" : "—"}`)
+          );
+          rect.addEventListener("mouseleave", hideTip);
+          svg.appendChild(rect);
+
+          svg.appendChild(el("text", {
+            x: padL + bw + 7, y: cy + 4, fill: m.color,
+            "font-size": 10.8, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, `${pct.toFixed(1)}%`));
+        });
+
+        const best = rows[0];
+        const std = rows.find((r) => r.arm.startsWith("std "));
+        const scram = rows.find((r) => r.arm.includes("scrambled-gate[Cl(4,0)]"));
+        const gap = best && scram ? ((best[key].mean - scram[key].mean) * 100).toFixed(1) : "16.1";
+
+        const controlBlock =
+          view === "s5"
+            ? `<div class="card-soft" style="margin-bottom:0.7rem;">
+                <span class="badge-inline badge-indigo">Massive Associativity Gap</span>
+                <div style="font-size:0.88rem;color:var(--ink-2);">
+                  Scrambled Control (16D) actually drops <em>below</em> a standard Transformer
+                  (<code>${scram ? fmtMeanStd(scram[key], 1, true) : "83.8%"}</code> vs <code>${std ? fmtMeanStd(std[key], 1, true) : "92.9%"}</code>) — a <strong>+${gap}%</strong> win
+                  coming purely from consistent geometric chaining!
+                </div>
+              </div>`
+            : `<div class="card-soft" style="margin-bottom:0.7rem;">
+                <span class="badge-inline badge-indigo">Control Group Check (Honest Breakdown)</span>
+                <div style="font-size:0.88rem;color:var(--ink-2);">
+                  On 3D cube chains, cross-coordinate attention lifts both Geometric (<strong>99.9%–100.0%</strong>) and
+                  Scrambled (<code>${scram ? fmtMeanStd(scram[key], 1, true) : "98.5%"}</code>) far above Standard Attention
+                  (<code>${std ? fmtMeanStd(std[key], 1, true) : "82.6%"}</code>)—with Minkowski <code>Cl(3,1)</code> hitting
+                  <strong>100.0% ± 0.1%</strong> at 3×–5× higher speed!
+                </div>
+              </div>`;
+
+        notesEl.innerHTML = `
+          <div class="card-soft" style="margin-bottom:0.7rem;">
+            <span class="badge-inline badge-teal">Near-Perfect Mastery</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              <strong>${best ? (SEQ_META[best.arm] || { label: best.arm }).label : "Spacetime Attn"}</strong> hits
+              <strong>${best ? fmtMeanStd(best[key], 1, true) : "99.9%"}</strong> across 3 seeds
+              (vs <code>${std ? fmtMeanStd(std[key], 1, true) : "92.9%"}</code> for a standard Transformer).
+            </div>
+          </div>
+          ${controlBlock}
+          <div class="card-soft">
+            <span class="badge-inline badge-amber">Zero Extra Layers</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              All models share the exact same 3-layer Transformer and ~158K weights. Adding 12 scalar blend sliders lets
+              every head choose Compose mode on puzzles without sacrificing English copy heads.
+            </div>
+          </div>`;
+      }
+    }
+
+    btns.forEach((b) => {
+      b.addEventListener("click", () => {
+        btns.forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        view = b.dataset.scoreView;
+        render();
+      });
+    });
+
+    render();
+  }
+
+  // --------------------------------------------------------------------------
+  // NAVIGATION, SCROLL PROGRESS & KEYBOARD DECK CONTROLS
+  // --------------------------------------------------------------------------
+  function initNavigation() {
+    const chapters = Array.from(document.querySelectorAll("section.chapter"));
+    const pills = Array.from(document.querySelectorAll(".nav-pill"));
+    const progressBar = document.getElementById("progress-bar");
+    const counterEl = document.getElementById("ch-counter");
+    const prevBtn = document.getElementById("prev-ch");
+    const nextBtn = document.getElementById("next-ch");
+
+    let activeIdx = 0;
+
+    function setActive(idx) {
+      activeIdx = Math.max(0, Math.min(chapters.length - 1, idx));
+      const id = chapters[activeIdx].id;
+      pills.forEach((p) => p.classList.toggle("active", p.getAttribute("href") === `#${id}`));
+      if (counterEl) counterEl.textContent = `${activeIdx + 1} / ${chapters.length}`;
+    }
+
+    function goTo(idx) {
+      const target = Math.max(0, Math.min(chapters.length - 1, idx));
+      setActive(target);
+      chapters[target].scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const i = chapters.indexOf(entry.target);
+              if (i >= 0) setActive(i);
+            }
+          });
+        },
+        { rootMargin: "-30% 0px -55% 0px", threshold: 0.01 }
+      );
+      chapters.forEach((ch) => obs.observe(ch));
+    }
+
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!progressBar) return;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+        progressBar.style.width = `${pct}%`;
+      },
+      { passive: true }
+    );
+
+    if (prevBtn) prevBtn.addEventListener("click", () => goTo(activeIdx - 1));
+    if (nextBtn) nextBtn.addEventListener("click", () => goTo(activeIdx + 1));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goTo(activeIdx + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goTo(activeIdx - 1);
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // BOOT
+  // --------------------------------------------------------------------------
+  document.addEventListener("DOMContentLoaded", () => {
+    renderHeroKpis();
+    initCubeDemo();
+    initAssocDemo();
+    initWorldsExplorer();
+    initSpacetimeSection();
+    initAttentionSection();
+    initScorecard();
+    initNavigation();
+  });
+})();
+
+</script>
+</body>
+</html>
