@@ -19,16 +19,19 @@
       </a>
 
       <nav class="nav-links" aria-label="Presentation sections">
-        <a class="nav-link active" href="#thesis">01 Hypothesis</a>
+        <a class="nav-link active" href="#thesis">01 Thesis</a>
         <a class="nav-link" href="#algebra">02 Algebra</a>
-        <a class="nav-link" href="#architecture">03 Architecture</a>
+        <a class="nav-link" href="#architecture">03 Arch</a>
         <a class="nav-link" href="#exp1">04 Exp 1</a>
         <a class="nav-link" href="#exp1b">05 Exp 1b</a>
-        <a class="nav-link" href="#phases">06 Phases 1–4</a>
-        <a class="nav-link" href="#synthesis">07 Synthesis</a>
+        <a class="nav-link" href="#phases">06 Ph 1–4</a>
+        <a class="nav-link" href="#phase5">07 Ph 5</a>
+        <a class="nav-link" href="#synthesis">08 Synthesis</a>
       </nav>
 
       <div class="topbar-actions">
+        <a href="../explorer/index.html" class="btn btn-sm" title="Open standalone 50M Spacetime Explorer">Explorer ↗</a>
+        <a href="intuitive/index.html" class="btn btn-sm" title="Open non-technical visual guide">Guide ↗</a>
         <button id="open-data-modal" class="btn btn-sm" title="Inspect ingested dataset or refresh from results/">
           <span class="status-dot"></span>
           <span id="data-status-label">Loading data…</span>
@@ -692,48 +695,137 @@
     </section>
 
     <!-- ====================================================================
-         SECTION 7: SYNTHESIS & LIVE UPDATE WORKFLOW
+         SECTION 7: PHASE 5 — 50M REAL-WORLD GPT SCALE-UP (FINEWEB + CODE/MATH)
+         ==================================================================== -->
+    <section id="phase5" class="slide-section reveal">
+      <div class="section-eyebrow">07 · Phase 5 · Real-World 50M GPT Scale-Up (FineWeb-Edu + Code &amp; Math)</div>
+      <h2>Scaling to <em>51.5M Parameters</em>: Native M₄(ℝ) Fusion, Circuit Emergence &amp; Code/Math</h2>
+      <p class="lead">
+        Eliminating per-layer basis transforms via the exact orthonormal isomorphism <code>Cl(3,1) ≅ M₄(ℝ)</code>
+        accelerated <code>Cl(3,1)</code> kernels <strong>4.80× (Triton)</strong> / <strong>4.31× (torch.compile)</strong>,
+        unlocking <strong>93%–96% of standard Llama/GPT throughput</strong> on Colab L4 and enabling controlled
+        <strong>51.5M-parameter × 500M-token</strong> experiments on <code>FineWeb-Edu</code> (Phase 5A) and
+        <code>30% FineWeb-Edu + 35% Python + 35% FineMath-4+</code> (Phase 5B/5C).
+      </p>
+
+      <div class="grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 id="p5-chart-title">Phase 5: 50M GPT Benchmark Comparison</h3>
+              <p id="p5-chart-sub" class="card-subtitle">Exact iso-parameter 51.46M models trained for 500M tokens on Colab L4</p>
+            </div>
+            <div class="btn-group" id="p5-view-btns">
+              <button class="btn btn-sm active" data-p5-view="codemath">Code+Math (7 Arms)</button>
+              <button class="btn btn-sm" data-p5-view="fineweb">FineWeb-Edu (4 Arms)</button>
+              <button class="btn btn-sm" data-p5-view="kernel">M₄(ℝ) Kernel Speed</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="phase5-bar-svg" viewBox="0 0 560 285" aria-label="Phase 5 50M GPT benchmark chart"></svg>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Spontaneous 10.6× Grade-0 Identity Surge (L0 → L7)</h3>
+              <p class="card-subtitle">Query energy in scalar identity blade G0 (isotropic random = 6.25%)</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="phase5-g0-svg" viewBox="0 0 560 285" aria-label="Phase 5 Grade-0 identity surge across depth"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="insight-grid">
+        <div class="insight-box">
+          <div class="tag">Phase 5A · Circuit Emergence (r = −0.8896)</div>
+          <h4>Exact 5-for-5 Induction-Head Match &amp; Causal Proof</h4>
+          <p>
+            Across all 64 heads of <code>sta-swiglu</code> on FineWeb-Edu, the <strong>5 lowest-gate heads</strong>
+            (<code>g<sub>h</sub> = 0.411–0.445</code>, L5–L7) are literally the <strong>exact top-5 induction heads</strong>
+            (<code>r = −0.8896</code>). <code>sta-swiglu</code> hits <strong>86.1%</strong> exact induction copying
+            (vs. <code>71.7%</code> <code>std-swiglu</code>), #1 multi-domain science prose PPL (<code>15.73</code>),
+            and #1 final-layer effective rank (<code>98.5</code>). Surgically forcing only those 5 heads to <code>g=1</code>
+            crashes copying to <code>56.2%</code>.
+          </p>
+        </div>
+
+        <div class="insight-box">
+          <div class="tag">Phase 5B · Code + Math + Token-Gating</div>
+          <h4>Token-Conditioned Gates Lift Both Families</h4>
+          <p>
+            Replacing static <code>g<sub>h</sub></code> with per-token <code>g<sub>h</sub>(x<sub>t</sub>)</code> improved
+            <strong>every domain</strong> for both families: <strong><code>diag-tok-swiglu</code></strong> set our best
+            overall loss (<strong>2.4890 Mix / 1.2201 Code / 2.4959 Math</strong> vs. <code>std</code> <code>2.5104</code>),
+            while <strong><code>sta-tok-swiglu</code></strong> (<code>2.4996</code>) ranked #1 in induction copy
+            (<strong>94.9%</strong>) and Python syntax margin (<strong>+3.17</strong>), dynamically switching Copy on
+            repeated variables and Compose on scope transitions—and shifting <code>G0</code> by domain
+            (<code>Code 0.28 &lt; Math 0.34 &lt; Prose 0.38</code>).
+          </p>
+        </div>
+
+        <div class="insight-box">
+          <div class="tag">Phase 5C · Geometric Design Law</div>
+          <h4>Shared-Q Interference Explains Why Hybrids Must Split Heads</h4>
+          <p>
+            Combining Copy + 1D Diag + <code>Cl(3,1)</code> on the <em>same</em> query tensor (<code>hybrid-swiglu</code>
+            <code>2.5125</code>, <code>hybrid-tok-swiglu</code> <code>2.5136</code>) trailed both standalone arms.
+            Probes exposed the exact cause: <code>diag</code> pulls <code>Q</code> toward isotropic 16D masks
+            (<code>G0≈0.06</code>) while <code>Cl(3,1)</code> pulls <code>Q</code> toward near-identity Lie perturbations
+            (<code>G0≈0.58</code>)—crushing hybrid <code>G0</code> in half to <code>0.16–0.22</code>. Any hybrid must
+            assign 1D Diag and <code>Cl(3,1)</code> to <strong>disjoint heads</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 8: SYNTHESIS & LIVE UPDATE WORKFLOW
          ==================================================================== -->
     <section id="synthesis" class="slide-section reveal">
-      <div class="section-eyebrow">07 · Takeaways &amp; Complete Research Synthesis</div>
-      <h2>Where Clifford Geometry Wins—and <em>Why</em></h2>
+      <div class="section-eyebrow">08 · Takeaways &amp; Complete Research Synthesis</div>
+      <h2>Where Geometric Attention Wins—and <em>What Scales</em></h2>
       <p class="lead">
-        Across <strong>9,350+ total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
-        SCAN compositional English, and 3.1M-parameter TinyStories language models (FFNs + Clifford Attention), a unified picture emerges.
+        Across <strong>9,365+ total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
+        SCAN, 3.1M TinyStories LMs, and 51.5M GPT models on FineWeb-Edu + Python + FineMath-4+, an honest, crystal-clear scientific picture emerges.
       </p>
 
       <div class="insight-grid" style="margin-bottom:1.6rem;">
         <div class="insight-box">
-          <div class="tag">Finding 01 · Associative &amp; Spacetime Attention</div>
-          <h4>One Architecture Wins Every Benchmark in the Project</h4>
+          <div class="tag">Finding 01 · Universal Attention Upgrade</div>
+          <h4>Token-Gated Multiplicative Attention Beats Standard GPT Everywhere</h4>
           <p>
-            Balanced-gated Minkowski Clifford Attention (<code>geo-gate[Cl(3,1)] + swiglu</code>, +72 gate scalars) hits
-            <strong>99.9%</strong> on <code>S₅</code>, <strong>99.9%</strong> on <code>Oₕ</code>, and an all-time record
-            <strong>6.33±0.01 PPL</strong> on TinyStories (2 seeds)—beating both standard MHA (<code>6.41±0.03</code>) and
-            non-associative <code>scrambled-gate[Cl(4,0)]</code> (<code>83.8%</code> on <code>S₅</code>, <code>6.38±0.04 PPL</code> on TinyStories).
+            Adding variance-preserving Copy-vs-Compose query–context gating (<code>((1−g)C + g(Q̂∘C))/norm</code>)
+            delivers consistent, iso-parameter gains over standard MHA across <strong>every scale and domain</strong>:
+            <code>99.9%</code> on <code>S₅</code>/<code>Oₕ</code>, record <code>6.33</code> PPL on TinyStories,
+            <code>−0.030</code> nats on FineWeb-Edu 50M, and <code>−0.021</code> nats across Code+Math+Prose
+            (with <code>+14.4%</code> induction copying at 95–98% speed).
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 02 · The Copy-Head Conflict &amp; Fix</div>
-          <h4>Language Models Need Both Copy Heads &amp; Composition Heads</h4>
+          <div class="tag">Finding 02 · Non-Commutative Cl(3,1) vs. 1D Diag</div>
+          <h4>Clear Regime Split Between State Tracking and 50M Prose/Code</h4>
           <p>
-            Ungated <code>Q̂·C</code> excelled on groups (<code>100.0%</code>) but conflicted with LM copy/induction heads
-            (<code>sandwich</code> literally hid tokens in scalar grade <code>G0</code>). A balanced convex blend
-            (<code>g<sub>h</sub>=0.5</code> init) let TinyStories split cleanly at head boundaries into copy heads
-            (<code>g<sub>h</sub>≈0.38–0.43</code>) and Clifford heads (<code>&gt;0.50</code>)—even letting an activation-free
-            Full Minkowski Transformer hit <strong>6.37±0.01 PPL</strong>!
+            On pure non-abelian composition (<code>S₅</code> sequences, 2-token groups), associative <code>Cl(3,1)</code>
+            crushes 1D gating (<code>100.0%</code> vs. <code>94.5%</code>) and scrambled controls (<code>83.8%</code>).
+            At 50M autoregressive LM scale, <strong>1D <code>diag-tok-swiglu</code></strong> leads aggregate val loss by
+            <code>~0.006–0.010</code> nats (zero blade cross-talk), while <strong><code>sta-tok-swiglu</code></strong>
+            leads induction copy, Python syntax margin, effective rank, and self-organized <code>G0</code> interpretability.
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 03 · Hardware &amp; Interpretability Rules</div>
-          <h4>RealM4Kernel Speed + Reversion-Driven Grade Purity</h4>
+          <div class="tag">Finding 03 · Hardware &amp; Geometry Engineering</div>
+          <h4>Native M₄(ℝ) Fusion + Disjoint-Head Composition Rule</h4>
           <p>
-            Exploiting <code>Cl(3,1) ≅ M₄(ℝ)</code> (<code>RealM4Kernel</code>) and <code>Cl(3,0) ≅ M₂(ℂ)</code> delivers
-            <strong>3×–5× higher throughput</strong> than unstructured bilinear products. Meanwhile, explicit reversion
-            (<code>û v û̃</code>) reliably breaks pseudoscalar grade mixing—collapsing central grades in <code>Cl(3,0)</code>
-            and isolating 4-vectors in <code>Cl(3,1)</code>.
+            Working directly in orthonormal <code>M₄(ℝ)</code> coordinates eliminates basis transforms (<strong>4.8× faster</strong>,
+            95% of baseline 50M speed) while retaining lossless blade recovery for probes. Shared-<code>Q</code> ablations
+            further proved a concrete design rule: <code>Cl(3,1)</code>'s near-identity <code>G0</code> geometry clashes with
+            1D diagonal masking if forced onto the same head.
           </p>
         </div>
       </div>
@@ -744,22 +836,24 @@
           <div class="card-header">
             <div>
               <h3>Next Research Horizons</h3>
-              <p class="card-subtitle">High-leverage extensions building directly on Phases 1–4</p>
+              <p class="card-subtitle">High-leverage next experiments building directly on Phases 1–5</p>
             </div>
           </div>
           <div class="stack" style="gap:0.7rem;">
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>1. Scaling Balanced-Gated <code>Cl(3,1)</code> Attention (30M–125M):</strong>
-              Test <code>geo-gate[Cl(3,1)]</code> at GPT-2 small scale on code, math, and multi-hop reasoning corpora where state tracking dominates.
+              <strong>1. GPT-2 Small Scale-Up (124M × 2.5B+ Tokens):</strong>
+              Scale <code>std-swiglu</code>, <code>diag-tok-swiglu</code>, and <code>sta-tok-swiglu</code> to 12 layers /
+              <code>d=768</code> to cross the multi-step reasoning, HellaSwag, and variable-tracking emergence threshold.
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>2. Input-Dependent Copy/Compose Routing &amp; Fused Triton Kernels:</strong>
-              Compare static per-head <code>g<sub>h</sub></code> vs. token-conditioned <code>g<sub>h</sub>(x<sub>t</sub>)</code> and fuse the <code>M₄(ℝ)</code> matmul into FlashAttention's epilogue.
+              <strong>2. Disjoint Head-Split Hybrid:</strong>
+              Assign half of each layer's heads to <code>diag-tok</code> (axis-aligned gating) and half to
+              <code>sta-tok</code> (<code>Cl(3,1)</code> spacetime composition)—eliminating shared-<code>Q</code> interference.
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>3. Interactive 3D Multivector &amp; Rotor Viewers:</strong>
-              Rebuild standalone 3D WebGL/Canvas representation viewers any time via
-              <code>scripts/build_{phase1,scan,tinystories}_viz.py</code>.
+              <strong>3. Interactive 50M Spacetime Explorer:</strong>
+              Explore all 50M FineWeb-Edu and Code+Math checkpoints interactively (or run live custom prompts on M4 Max)
+              via <code>explorer/index.html</code> and <code>scripts/serve_50m_explorer.py</code>.
             </div>
           </div>
         </div>

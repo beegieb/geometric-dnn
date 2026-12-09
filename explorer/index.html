@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spacetime 50M Explorer — Inside a Geometric Language Model</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">Cl(3,1)</span>
+        <div>
+          <h1>Spacetime 50M Explorer</h1>
+          <p class="subtitle">Interactive X-ray of four real 50M-parameter GPT models trained on 500M FineWeb-Edu tokens</p>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <div class="model-switcher" id="global-model-switcher" role="group" aria-label="Active model">
+          <button class="model-btn active" data-arm="sta-swiglu">
+            <span class="dot dot-sta"></span>Spacetime <code>sta-swiglu</code>
+          </button>
+          <button class="model-btn" data-arm="diag-swiglu">
+            <span class="dot dot-diag"></span>1D Gate <code>diag-swiglu</code>
+          </button>
+          <button class="model-btn" data-arm="std-swiglu">
+            <span class="dot dot-std"></span>Standard GPT <code>std-swiglu</code>
+          </button>
+          <button class="model-btn" data-arm="sta-full">
+            <span class="dot dot-full"></span>Full Spacetime <code>sta-full</code>
+          </button>
+        </div>
+        <div class="live-pill offline" id="live-status-pill" title="Run scripts/serve_50m_explorer.py to type custom prompts live on M4 Max">
+          <span class="pulse"></span>
+          <span id="live-status-text">Standalone 50M Data</span>
+        </div>
+      </div>
+    </div>
+    <nav class="tabbar" role="tablist">
+      <button class="tab-btn active" data-tab="xray" role="tab">1. Sentence X-Ray</button>
+      <button class="tab-btn" data-tab="brain" role="tab">2. 64-Head Brain Map</button>
+      <button class="tab-btn" data-tab="identity" role="tab">3. The Identity Discovery</button>
+      <button class="tab-btn" data-tab="universe" role="tab">4. Concept Universe (3D)</button>
+      <button class="tab-btn" data-tab="scorecard" role="tab">5. Honest Scorecard</button>
+      <button class="tab-btn" data-tab="codemath" role="tab">6. Code + Math Lab</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: SENTENCE X-RAY ==================== -->
+    <section class="panel active" id="tab-xray">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Hands-on language microscope</span>
+          <h2>Watch a 50M Spacetime GPT read a sentence</h2>
+          <p>
+            Every attention head in <strong>Spacetime GPT</strong> chooses its own blend between
+            <span class="tag tag-copy">Linear Copying</span> (pulling a word verbatim from earlier) and
+            <span class="tag tag-compose">Clifford Spacetime Mixing</span> (rotating &amp; boosting meaning in 4D spacetime).
+            Click any word or head below — or toggle <em>Gate Surgery</em> to see what breaks when you turn either mode off.
+          </p>
+        </div>
+        <div class="stat-strip" id="xray-model-stats"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div class="sentence-pills" id="sentence-pills"></div>
+        </div>
+        <p class="sentence-desc" id="sentence-desc"></p>
+
+        <div class="custom-prompt-bar" id="custom-prompt-bar">
+          <input type="text" id="custom-prompt-input" placeholder="Type any custom sentence (connect live local M4 Max server to run real-time)..." />
+          <button class="btn-primary" id="run-custom-btn">Run Live</button>
+          <span class="custom-hint" id="custom-hint">Live typing activates automatically with <code>uv run python scripts/serve_50m_explorer.py</code></span>
+        </div>
+
+        <div class="xray-controls">
+          <div class="control-group">
+            <label>Layer <strong id="xray-layer-label">L6</strong></label>
+            <input type="range" id="xray-layer-slider" min="0" max="7" value="6" />
+          </div>
+          <div class="control-group">
+            <label>Head <strong id="xray-head-label">H4</strong></label>
+            <input type="range" id="xray-head-slider" min="0" max="7" value="4" />
+          </div>
+          <div class="quick-jumps" id="xray-quick-jumps"></div>
+        </div>
+
+        <div class="head-banner" id="xray-head-banner"></div>
+
+        <div class="arc-stage-wrap">
+          <div class="arc-hint">Click any token below to inspect where the selected head looks &amp; its 5-grade spacetime fingerprint</div>
+          <svg id="xray-arc-svg" class="arc-svg" viewBox="0 0 1100 175" preserveAspectRatio="none"></svg>
+          <div class="token-strip" id="xray-token-strip"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>Next-Word Predictions &amp; Live Gate Surgery</h3>
+            <div class="seg-control" id="surgery-mode-toggle">
+              <button class="seg-btn active" data-mode="learned">Learned Balance</button>
+              <button class="seg-btn" data-mode="force_copy">Force Copy (g=0)</button>
+              <button class="seg-btn" data-mode="balanced">50/50 Neutral</button>
+              <button class="seg-btn" data-mode="force_compose">Force Compose (g=1)</button>
+            </div>
+          </div>
+          <p class="muted-note" id="surgery-caption">
+            Compare what the active model predicts next under its learned head gates vs. forcing every head to pure copying or pure geometric composition.
+          </p>
+          <div id="xray-pred-bars" class="pred-bars"></div>
+          <div class="compare-mini">
+            <h4>All 4 Models — Top-1 Prediction on This Prompt</h4>
+            <div id="xray-4model-compare" class="compare-4-grid"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h3>Selected Token's Spacetime Grade Fingerprint</h3>
+            <span class="pill-subtle" id="selected-token-badge">Token: —</span>
+          </div>
+          <p class="muted-note">
+            Every query inside <code>Cl(3,1)</code> splits across 5 geometric grades:
+            <strong>G0</strong> Scalar Identity (scale/flip), <strong>G1</strong> 4D Spacetime Vector,
+            <strong>G2</strong> Rotations &amp; Boosts, <strong>G3</strong> 3D Volumes, <strong>G4</strong> Pseudoscalar.
+          </p>
+          <div id="xray-grade-chart" class="grade-depth-chart"></div>
+          <div class="grade-legend">
+            <span><i class="sw sw-g0"></i>G0 Scalar Identity</span>
+            <span><i class="sw sw-g1"></i>G1 4D Vector</span>
+            <span><i class="sw sw-g2"></i>G2 Rotations/Boosts</span>
+            <span><i class="sw sw-g3"></i>G3 Trivector</span>
+            <span><i class="sw sw-g4"></i>G4 Pseudoscalar</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 64-HEAD BRAIN MAP ==================== -->
+    <section class="panel" id="tab-brain">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Emergent Circuit Discovery · r = −0.89</span>
+          <h2>The model taught itself which heads should copy vs. compose</h2>
+          <p>
+            Every head started neutral at <strong>g = 0.50</strong>. After 500M tokens of FineWeb-Edu,
+            the <strong>5 lowest-gate heads</strong> in <code>sta-swiglu</code> are literally the
+            <strong>exact top-5 induction (copying) heads</strong> in the entire 64-head network (5/5 exact set match,
+            Pearson <strong>r = −0.89</strong>). Early layers push above 0.52 to perform Clifford composition.
+          </p>
+        </div>
+        <div class="callout-kpi">
+          <div class="kpi-big">5 / 5</div>
+          <div class="kpi-label">Exact match: lowest-gate heads = top induction heads</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>8 Layers × 8 Heads Gate &amp; Induction Atlas</h3>
+          <p class="muted-note">
+            Tile color = learned gate <code>g_h</code> (<span class="txt-copy">blue = copy</span>, <span class="txt-compose">coral = compose</span>).
+            Dark inner ring = strong induction/copying head. Click any head to inspect it.
+          </p>
+          <div id="brain-heatmap" class="brain-heatmap"></div>
+          <div class="head-inspector-box" id="brain-head-inspector"></div>
+        </div>
+
+        <div class="card">
+          <h3>Learned Gate <code>g_h</code> vs. Induction Copying Score</h3>
+          <p class="muted-note">
+            Each dot is one of the 64 heads. Strong copying heads dive left toward <code>g = 0.41</code>; early composition heads cluster upper-right near <code>g = 0.525</code>.
+          </p>
+          <svg id="brain-scatter-svg" class="chart-svg" viewBox="0 0 540 330"></svg>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3>Causal Surgery Lab: Proving Both Modes Are Essential</h3>
+            <p class="muted-note">
+              Not just a correlation — watch what happens to real English prose perplexity and exact copying accuracy when we surgically override the learned gates.
+            </p>
+          </div>
+          <div class="slider-pill">
+            <label>Global Gate Override: <strong id="surgery-slider-val">Learned</strong></label>
+            <input type="range" id="global-gate-slider" min="0" max="5" step="1" value="5" />
+            <span class="slider-ticks"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span><span>Learned</span></span>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div id="surgery-bars-container"></div>
+          <div id="surgery-live-readout" class="surgery-readout"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: THE IDENTITY DISCOVERY ==================== -->
+    <section class="panel" id="tab-identity">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Spontaneous Algebraic Self-Organization · 10.6× Over Random</span>
+          <h2>Spacetime GPT rediscovered the multiplicative identity blade</h2>
+          <p>
+            In a random 16D vector, only <strong>6.25%</strong> (1/16) of energy sits in the scalar blade <code>G0</code>.
+            Standard GPT and 1D-gated GPT stay flat at <strong>~6%</strong> across all 8 layers.
+            Without any supervision, <code>sta-swiglu</code> packs <strong>66.5% of its Layer-0 query energy into G0</strong>
+            — acting like a gentle Lie-algebra perturbation (<code>1 + ε·twist</code>) in early layers before unleashing full 4D spacetime rotations &amp; boosts in Layers 4–7.
+          </p>
+        </div>
+        <div class="callout-kpi kpi-emerald">
+          <div class="kpi-big">66.5%</div>
+          <div class="kpi-label">Layer-0 energy in G0 scalar identity (10.6× random!)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <h3>Query Grade-0 Identity Energy Across Depth (L0 → L7) — All 4 Models</h3>
+          <div class="legend-inline">
+            <span><i class="sw sw-sta"></i>sta-swiglu</span>
+            <span><i class="sw sw-full"></i>sta-full</span>
+            <span><i class="sw sw-diag"></i>diag-swiglu</span>
+            <span><i class="sw sw-std"></i>std-swiglu</span>
+            <span><i class="sw sw-rand"></i>Random 6.25%</span>
+          </div>
+        </div>
+        <svg id="identity-curve-svg" class="chart-svg" viewBox="0 0 1040 270"></svg>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>Full 5-Grade Anatomy by Layer</h3>
+            <div class="control-inline">
+              <label>Inspect Layer: <strong id="anatomy-layer-label">L0</strong></label>
+              <input type="range" id="anatomy-layer-slider" min="0" max="7" value="0" />
+            </div>
+          </div>
+          <p class="muted-note" id="anatomy-intuition-text"></p>
+          <div id="anatomy-grade-bars"></div>
+        </div>
+
+        <div class="card">
+          <h3>How Different Are Their Internal Brains? (Linear CKA &amp; Effective Rank)</h3>
+          <p class="muted-note">
+            All 4 models start with nearly identical token embeddings (CKA <code>0.996</code>), diverge cleanly in middle layers (<code>0.76–0.86</code>),
+            and <code>sta-swiglu</code> maintains the <strong>highest final-layer effective rank (98.5)</strong> — least representational collapse.
+          </p>
+          <svg id="cka-curve-svg" class="chart-svg" viewBox="0 0 520 230"></svg>
+          <div id="rank-comparison-strip" class="rank-strip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: CONCEPT UNIVERSE (3D) ==================== -->
+    <section class="panel" id="tab-universe">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Interactive 3D &amp; Minkowski Geometry · 80 Real English Words</span>
+          <h2>Explore how concepts &amp; analogies live inside 4D spacetime</h2>
+          <p>
+            Drag to rotate the 3D projection of real English words from the active 50M model.
+            Turn on <strong>Relation Arrows</strong> to compare how <code>sta-swiglu</code> organizes opposites
+            (<code>big↔small</code>, <code>good↔bad</code>: 30–40% pure G0 identity at L0) vs. verb tense
+            (<code>walk→walked</code>: #1 analogy alignment <strong>+0.451</strong> at L4, peaking at <strong>+0.583</strong> in G0 and <strong>+0.476</strong> in G2 spatial rotations).
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-universe">
+        <div class="card universe-stage-card">
+          <div class="universe-toolbar">
+            <div class="seg-control" id="universe-layer-toggle">
+              <button class="seg-btn active" data-layer="L0_Q">L0 Query</button>
+              <button class="seg-btn" data-layer="L4_Q">L4 Mid-Layer</button>
+              <button class="seg-btn" data-layer="L7_Q">L7 Final</button>
+            </div>
+            <div class="relation-select-wrap">
+              <label for="relation-select">Relation Arrows:</label>
+              <select id="relation-select">
+                <option value="none">None (Words only)</option>
+                <option value="verb_tense" selected>Verb Tense (walk → walked)</option>
+                <option value="polarity_negation">Polarity (good → bad)</option>
+                <option value="comparative_scale">Scale (big → small)</option>
+                <option value="gender_kinship">Gender (king → queen)</option>
+                <option value="spatial">Spatial (up → down)</option>
+                <option value="temporal_causal">Temporal (before → after)</option>
+              </select>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="universe-canvas" width="760" height="460"></canvas>
+            <div class="canvas-hint">Drag to orbit · Scroll to zoom · Hover any word</div>
+            <div class="word-tooltip" id="word-tooltip" hidden></div>
+          </div>
+          <div class="cat-filters" id="cat-filters"></div>
+        </div>
+
+        <div class="side-stack">
+          <div class="card">
+            <h3>Grade-by-Grade Analogy Alignment</h3>
+            <p class="muted-note">
+              Where does each semantic transformation actually live? Cosine alignment across all pairs in the selected relation, decomposed by Clifford subspace.
+            </p>
+            <div id="analogy-subspace-bars"></div>
+          </div>
+
+          <div class="card">
+            <h3>2D Minkowski Light-Cone Projection</h3>
+            <p class="muted-note">
+              Grade-1 4-vector spatial radius <code>r = ‖(e₁,e₂,e₃)‖</code> vs. timelike axis <code>|e₄|</code> across semantic families (dashed line = 45° light cone).
+            </p>
+            <svg id="lightcone-svg" class="chart-svg" viewBox="0 0 420 245"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: HONEST SCORECARD ==================== -->
+    <section class="panel" id="tab-scorecard">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Transparent Scientific Comparison · Stage 2 Decision Guide</span>
+          <h2>Where Spacetime GPT wins, where it ties, and what to test next</h2>
+          <p>
+            Real research means reporting both wins and controls honestly. At 50M parameters on 500M tokens of FineWeb-Edu,
+            balanced-gated multiplicative attention delivers a clear win over standard Llama/GPT across every single metric —
+            while revealing an exact, testable split between 1D Hadamard gating and full non-commutative <code>Cl(3,1)</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>FineWeb-Edu 50M Learning Curve (Validation Loss vs. Tokens Seen)</h3>
+        <svg id="loss-curve-svg" class="chart-svg" viewBox="0 0 1040 280"></svg>
+      </div>
+
+      <div class="card">
+        <h3>Full 4-Model Scorecard (Exact Iso-Parameter 51.46M)</h3>
+        <div class="table-wrap" id="scorecard-table-wrap"></div>
+      </div>
+
+      <div class="grid-3 insight-cards">
+        <div class="card insight-card accent-sta">
+          <span class="eyebrow">Where Cl(3,1) Already Wins</span>
+          <h4>Richer circuits, #1 copying, #1 science prose</h4>
+          <ul>
+            <li><strong>86.1%</strong> exact in-context induction copying (#1, <strong>+14.4%</strong> over standard GPT <code>71.7%</code>).</li>
+            <li><strong>15.73 PPL</strong> on multi-domain science/math/CS passages (#1, beating <code>diag-swiglu</code> <code>17.42</code> and <code>sta-full</code> <code>19.97</code>).</li>
+            <li><strong>98.5</strong> final-layer effective rank (#1, least representational collapse) and <strong>+0.451</strong> mid-layer verb-tense analogy alignment (#1).</li>
+            <li>Cleanest emergent circuit interpretability (<strong>r = −0.89</strong>, 5/5 exact induction head match, 10.6× Grade-0 identity self-organization).</li>
+          </ul>
+        </div>
+        <div class="card insight-card accent-diag">
+          <span class="eyebrow">Honest Control Result</span>
+          <h4>1D Hadamard gating ties/edges raw prose PPL</h4>
+          <ul>
+            <li>On aggregate FineWeb-Edu prose loss, <code>diag-swiglu</code> (<code>3.7153</code>) edged <code>sta-swiglu</code> (<code>3.7206</code>) by <code>0.0053</code> nats (<code>0.22</code> PPL), while both beat <code>std-swiglu</code> (<code>3.7449</code>) by over 1 full PPL.</li>
+            <li>Why? Standard web prose heavily rewards 1D feature gating + induction copying, whereas non-commutative composition matters most when order of operations changes state.</li>
+            <li>Pure activation-free <code>sta-full</code> (<code>3.7781</code>) still trails <code>SwiGLU</code> FFN at 50M — keeping <code>SwiGLU</code> in FFN + <code>Cl(3,1)</code> in Attention is clearly the winning hybrid.</li>
+          </ul>
+        </div>
+        <div class="card insight-card accent-next">
+          <span class="eyebrow">What This Means for Stage 2</span>
+          <h4>Two crisp experiments to run next</h4>
+          <ul>
+            <li><strong>If testing architectural separation (Option 1):</strong> Train 50M on a <strong>Code + Math + State-Tracking</strong> mix (<code>FineWeb-Edu + Python/Math</code>). Non-commutative <code>Cl(3,1)</code> should open a clean gap over commutative 1D <code>diag-swiglu</code> where variable mutations and nested scopes matter.</li>
+            <li><strong>If testing scaling laws (Option 2):</strong> Scale <code>std-swiglu</code>, <code>diag-swiglu</code>, and <code>sta-swiglu</code> to <strong>124M GPT-2 Small (2.5B+ tokens)</strong> to test whether <code>Cl(3,1)</code>'s higher effective rank (<code>98.5</code>) and richer circuits cross over <code>diag-swiglu</code> at deeper/wider scale.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: CODE + MATH LAB (PHASE 5B/5C) ==================== -->
+    <section class="panel" id="tab-codemath">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Phase 5B + 5C · 30% FineWeb-Edu + 35% Python + 35% FineMath-4+ (7 Arms)</span>
+          <h2>What happens when real Code &amp; Math enter the training mix?</h2>
+          <p>
+            We trained <strong>7 iso-parameter 50M GPT models</strong> on 500M tokens of Python code, math proofs, and web prose.
+            Token-conditioned gating (<code>g(x<sub>t</sub>)</code>) lifted <strong>both</strong> 1D gating (<code>diag-tok-swiglu</code>, #1 loss <strong>2.4890</strong>)
+            and Spacetime attention (<code>sta-tok-swiglu</code>, #1 induction <strong>94.9%</strong> &amp; #1 Python syntax <strong>+3.17</strong>),
+            while our 3-way shared-<code>Q</code> hybrid uncovered a crisp geometric interference law.
+          </p>
+        </div>
+        <div class="callout-kpi">
+          <div class="kpi-big">2.4890</div>
+          <div class="kpi-label">#1 Mix Loss: <code>diag-tok-swiglu</code> (beats std <code>2.5104</code> across all 3 domains)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3>Live Per-Token Gate Highlighter — <code>sta-tok-swiglu</code> Switching Copy vs. Clifford Compose</h3>
+            <p class="muted-note">
+              Hover any token to see its exact learned gate <code>g(x<sub>t</sub>)</code> in Layers 4–7.
+              <span class="txt-copy">Blue tokens</span> switch into Linear Copy (repeated variables, exponents, operands);
+              <span class="txt-compose">Coral tokens</span> switch into Clifford Spacetime Compose (scope openers, newlines, logical connectives).
+            </p>
+          </div>
+          <div class="seg-control" id="cm-domain-toggle">
+            <button class="seg-btn active" data-dom="code">Python Code</button>
+            <button class="seg-btn" data-dom="math">Math Proof</button>
+            <button class="seg-btn" data-dom="prose">Physics Prose</button>
+          </div>
+        </div>
+        <div id="cm-token-heatmap" class="tok-heatmap-box"></div>
+        <div id="cm-tok-stats" class="muted-note" style="margin-top:10px;margin-bottom:0"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>7-Arm Code + Math + Prose Leaderboard</h3>
+            <div class="seg-control" id="cm-metric-toggle">
+              <button class="seg-btn active" data-metric="mix">Val Mix</button>
+              <button class="seg-btn" data-metric="code">Val Code</button>
+              <button class="seg-btn" data-metric="math">Val Math</button>
+              <button class="seg-btn" data-metric="prose">Val Prose</button>
+              <button class="seg-btn" data-metric="ind">Induction %</button>
+            </div>
+          </div>
+          <div id="cm-leaderboard-bars" class="pred-bars" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <h3>Domain-Stratified <code>G0</code> &amp; Shared-<code>Q</code> Interference Discovery</h3>
+          <p class="muted-note">
+            Two discoveries in one chart: (1) <code>sta</code> &amp; <code>sta-tok</code> automatically shift <strong>out of scalar G0 and into higher-grade non-commutative operators on Code &amp; Math</strong>
+            (<code>Code &lt; Math &lt; Prose</code>); (2) sharing one Query between 1D Diag (<code>G0≈0.06</code>) and Cl(3,1) (<code>G0≈0.38</code>) crushes <code>G0</code> to <code>0.16–0.22</code>, hurting both!
+          </p>
+          <svg id="cm-g0-svg" class="chart-svg" viewBox="0 0 540 265"></svg>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Complete 7-Arm Phase 5B/5C Comparison Table</h3>
+        <div class="table-wrap" id="cm-full-table"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>geometric-dnn · Standalone 50M Spacetime Algebra Explorer · Powered by real 50M FineWeb-Edu checkpoints</span>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

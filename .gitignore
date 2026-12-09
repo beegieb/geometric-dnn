@@ -11,3 +11,4 @@ results/**/*.json
 results/**/*.html
 results/**/*.log
 .agents/memory/
+data/

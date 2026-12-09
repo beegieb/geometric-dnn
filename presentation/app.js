@@ -1004,6 +1004,125 @@
       DATA,
       state.phase4TsMode
     );
+    renderPhase5Section();
+  }
+
+  let phase5View = "codemath";
+
+  function renderPhase5Section() {
+    const p5 = DATA?.phases?.phase5;
+    if (!p5) return;
+
+    const barSvg = document.getElementById("phase5-bar-svg");
+    const g0Svg = document.getElementById("phase5-g0-svg");
+    const titleEl = document.getElementById("p5-chart-title");
+    const subEl = document.getElementById("p5-chart-sub");
+
+    const armColors = {
+      "diag-tok-swiglu": "#2dd4bf",
+      "diag-swiglu": "#14b8a6",
+      "sta-tok-swiglu": "#fb7185",
+      "sta-swiglu": "#f43f5e",
+      "std-swiglu": "#94a3b8",
+      "sta-full": "#a78bfa",
+      "hybrid-swiglu": "#f59e0b",
+      "hybrid-tok-swiglu": "#fbbf24",
+    };
+
+    if (barSvg) {
+      const W = 560, H = 285, pl = phase5View === "kernel" ? 196 : 148, pr = 78, pt = 18, pb = 28;
+      let items = [];
+      let fmtVal = (v) => v.toFixed(4);
+      let lowerBetter = true;
+
+      if (phase5View === "codemath") {
+        if (titleEl) titleEl.textContent = "Phase 5B/5C: Code + Math + Prose (7 Arms, 500M toks)";
+        if (subEl) subEl.textContent = "Lower Val Mix Loss is better · 30% FineWeb-Edu + 35% Python + 35% FineMath-4+";
+        items = [...(p5.codemath50m || [])]
+          .sort((a, b) => a.valMix - b.valMix)
+          .map((r) => ({ label: r.arm, val: r.valMix, color: armColors[r.arm] || "#38bdf8", extra: `code ${r.valCode?.toFixed(3)} · math ${r.valMath?.toFixed(3)}` }));
+      } else if (phase5View === "fineweb") {
+        if (titleEl) titleEl.textContent = "Phase 5A: FineWeb-Edu 50M (4 Arms, 500M toks)";
+        if (subEl) subEl.textContent = "Lower Val Loss is better · GPT-2 BPE 50,304 vocab, ctx=1024 on Colab L4";
+        items = [...(p5.fineweb50m || [])]
+          .sort((a, b) => a.valLoss - b.valLoss)
+          .map((r) => ({ label: r.arm, val: r.valLoss, color: armColors[r.arm] || "#38bdf8", extra: `PPL ${r.valPpl?.toFixed(2)} · ind ${(r.inductionAcc * 100).toFixed(1)}%` }));
+      } else {
+        if (titleEl) titleEl.textContent = "Native M₄(ℝ) Cl(3,1) Kernel Fwd+Bwd Speedup (L4)";
+        if (subEl) subEl.textContent = "Higher Speedup is better · shape=(16, 1024, 32, 16), bf16 on NVIDIA L4";
+        lowerBetter = false;
+        fmtVal = (v) => `${v.toFixed(2)}×`;
+        items = [...(p5.kernelBench || [])]
+          .sort((a, b) => b.speedup - a.speedup)
+          .map((r, i) => ({ label: r.label, val: r.speedup, color: i === 0 ? "#22d3ee" : i === 1 ? "#38bdf8" : "#64748b", extra: `${r.ms.toFixed(2)} ms` }));
+      }
+
+      if (items.length) {
+        const vals = items.map((x) => x.val);
+        const lo = Math.min(...vals), hi = Math.max(...vals);
+        const span = Math.max(hi - lo, 1e-4);
+        const rowH = (H - pt - pb) / items.length;
+        const plotW = W - pl - pr;
+        let svg = "";
+        items.forEach((it, i) => {
+          const cy = pt + i * rowH + rowH / 2;
+          const bh = Math.min(24, rowH * 0.62);
+          const frac = lowerBetter
+            ? 0.35 + 0.65 * ((hi - it.val) / span)
+            : Math.max(0.18, it.val / hi);
+          const bw = Math.max(8, frac * plotW);
+          svg += `<text x="${pl - 10}" y="${(cy + 4).toFixed(1)}" text-anchor="end" fill="#e2e8f0" font-size="11" font-family="JetBrains Mono,monospace" font-weight="${i === 0 ? 700 : 500}">${esc(it.label)}</text>`;
+          svg += `<rect x="${pl}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${it.color}" opacity="${i === 0 ? 0.96 : 0.78}"><title>${esc(it.label)}: ${fmtVal(it.val)} (${esc(it.extra)})</title></rect>`;
+          svg += `<text x="${(pl + bw + 8).toFixed(1)}" y="${(cy + 4).toFixed(1)}" fill="${it.color}" font-size="11.5" font-weight="700" font-family="JetBrains Mono,monospace">${fmtVal(it.val)}</text>`;
+        });
+        barSvg.innerHTML = svg;
+      }
+    }
+
+    if (g0Svg && p5.fineweb50m?.length) {
+      const W = 560, H = 285, pl = 52, pr = 118, pt = 22, pb = 38;
+      const sx = (l) => pl + (l / 7) * (W - pl - pr);
+      const sy = (v) => H - pb - (v / 0.72) * (H - pt - pb);
+      let svg = "";
+      [0, 0.2, 0.4, 0.6].forEach((yv) => {
+        const y = sy(yv);
+        svg += `<line x1="${pl}" y1="${y.toFixed(1)}" x2="${W - pr}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)"/>`;
+        svg += `<text x="${pl - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10.5" font-family="JetBrains Mono,monospace">${Math.round(yv * 100)}%</text>`;
+      });
+      for (let l = 0; l < 8; l++) {
+        svg += `<text x="${sx(l).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="JetBrains Mono,monospace">L${l}</text>`;
+      }
+      const yr = sy(0.0625);
+      svg += `<line x1="${pl}" y1="${yr.toFixed(1)}" x2="${W - pr}" y2="${yr.toFixed(1)}" stroke="#64748b" stroke-dasharray="4 4"/>`;
+      svg += `<text x="${W - pr - 4}" y="${(yr - 5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="9.5">Random 6.25%</text>`;
+
+      p5.fineweb50m.forEach((r, idx) => {
+        const arr = r.g0ByLayer || [];
+        if (!arr.length) return;
+        const col = armColors[r.arm] || "#38bdf8";
+        const pts = arr.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+        svg += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${r.arm === "sta-swiglu" ? 3.2 : 2.1}" stroke-linejoin="round"/>`;
+        arr.forEach((v, i) => {
+          svg += `<circle cx="${sx(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="${r.arm === "sta-swiglu" ? 4.2 : 3}" fill="${col}"/>`;
+          if (r.arm === "sta-swiglu" && (i === 0 || i === 3 || i === 7)) {
+            svg += `<text x="${sx(i).toFixed(1)}" y="${(sy(v) - 8).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="10" font-weight="700" font-family="JetBrains Mono,monospace">${(v * 100).toFixed(0)}%</text>`;
+          }
+        });
+        svg += `<text x="${W - pr + 10}" y="${(pt + 22 + idx * 22).toFixed(1)}" fill="${col}" font-size="11" font-weight="700" font-family="JetBrains Mono,monospace">● ${r.arm}</text>`;
+      });
+      g0Svg.innerHTML = svg;
+    }
+
+    const p5Btns = document.querySelectorAll("#p5-view-btns [data-p5-view]");
+    p5Btns.forEach((b) => {
+      if (b.dataset.wired) return;
+      b.dataset.wired = "1";
+      b.addEventListener("click", () => {
+        phase5View = b.dataset.p5View;
+        p5Btns.forEach((x) => x.classList.toggle("active", x.dataset.p5View === phase5View));
+        renderPhase5Section();
+      });
+    });
   }
 
   function renderAllDynamic() {

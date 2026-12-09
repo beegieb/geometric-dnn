@@ -390,6 +390,92 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
             cmd.append("--compile")
         return [cmd], [results_root / args.name]
 
+    if args.command == "m4bench":
+        cmd = [
+            "python3",
+            "bench/m4_bench.py",
+            "--device",
+            "cuda",
+            "--preset",
+            args.preset,
+            "--arms",
+            args.arms,
+            "--batch",
+            str(args.batch),
+            "--m4-backend",
+            args.m4_backend,
+            "--reps",
+            str(args.reps),
+        ]
+        if args.ctx is not None:
+            cmd += ["--ctx", str(args.ctx)]
+        if not args.compile:
+            cmd.append("--no-compile")
+        return [cmd], []
+
+    if args.command == "gpt":
+        data_dir = "/content/codemath_mix" if args.data_mode == "codemath" else "/content/finewebedu10B"
+        cmd = [
+            "python3",
+            "-m",
+            "gdnn.experiments.fineweb_gpt",
+            "--preset",
+            args.preset,
+            "--arms",
+            args.arms,
+            "--seeds",
+            args.seeds,
+            "--data-mode",
+            args.data_mode,
+            "--total-tokens",
+            str(args.total_tokens),
+            "--tokens-per-step",
+            str(args.tokens_per_step),
+            "--micro-batch",
+            str(args.micro_batch),
+            "--val-tokens",
+            str(args.val_tokens),
+            "--lr",
+            str(args.lr),
+            "--min-lr",
+            str(args.min_lr),
+            "--warmup-steps",
+            str(args.warmup_steps),
+            "--wd",
+            str(args.wd),
+            "--eval-every",
+            str(args.eval_every),
+            "--log-every",
+            str(args.log_every),
+            "--save-every",
+            str(args.save_every),
+            "--m4-backend",
+            args.m4_backend,
+            "--device",
+            "cuda",
+            "--data-dir",
+            data_dir,
+            "--out-dir",
+            f"{REMOTE_ROOT}/results/{args.name}",
+        ]
+        if args.context_len is not None:
+            cmd += ["--context-len", str(args.context_len)]
+        if args.max_shards is not None:
+            cmd += ["--max-shards", str(args.max_shards)]
+        if not args.compile:
+            cmd.append("--no-compile")
+        if args.synthetic:
+            cmd.append("--synthetic")
+        if args.sync_dir:
+            cmd += ["--sync-dir", args.sync_dir]
+        cmds = [cmd]
+        if args.data_mode == "codemath":
+            cmds = [
+                ["python3", "-c", "import importlib.util, subprocess, sys; importlib.util.find_spec('tiktoken') or subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', 'tiktoken'])"],
+                cmd,
+            ]
+        return cmds, [results_root / args.name]
+
     raise ValueError(f"unknown command {args.command!r}")
 
 
@@ -459,6 +545,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
             if last_err is not None:
                 raise last_err
 
+        exec_succeeded = False
         try:
             _run_cmd(
                 _colab_cmd(colab_config, "upload", "-s", session, str(code_bundle), "/content/gdnn_code.tar.gz"),
@@ -483,6 +570,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     ),
                     dry_run=args.dry_run,
                 )
+                exec_succeeded = True
             except SystemExit as ssh_exc:
                 # If colab ssh failed immediately (e.g. HTTP 403 on runtime proxy), fall back to colab exec.
                 if args.dry_run or (time.monotonic() - t_exec) > 30:
@@ -500,8 +588,19 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     ),
                     dry_run=args.dry_run,
                 )
+                exec_succeeded = True
         finally:
             if resume_paths:
+                if not exec_succeeded and not args.dry_run:
+                    try:
+                        print("Remote exec interrupted; attempting to pack partial results before download...", flush=True)
+                        _run_cmd(
+                            _colab_cmd(colab_config, "exec", "-s", session, "--timeout", "180"),
+                            stdin_text=remote_pack_results_script(args.download_models),
+                            dry_run=False,
+                        )
+                    except SystemExit as pack_exc:
+                        print(f"Warning: fallback result packing failed ({pack_exc})", flush=True)
                 try:
                     downloaded = tmp_dir / "gdnn_results.tar.gz"
                     _run_cmd(
@@ -650,6 +749,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_ts.add_argument("--eval-every", type=int, default=250)
     p_ts.add_argument("--seeds", default="1,2")
     p_ts.add_argument("--compile", action="store_true")
+
+    p_m4 = sub.add_parser("m4bench", parents=[common], help="benchmark fused M4(R) Cl(3,1) kernels and GPT throughput")
+    p_m4.add_argument("--preset", default="50m")
+    p_m4.add_argument("--arms", default="std-swiglu,diag-swiglu,sta-swiglu,sta-full,sta-tok-swiglu")
+    p_m4.add_argument("--batch", type=int, default=16)
+    p_m4.add_argument("--ctx", type=int, default=None)
+    p_m4.add_argument("--m4-backend", default="unrolled", choices=("unrolled", "bmm", "triton"))
+    p_m4.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True)
+    p_m4.add_argument("--reps", type=int, default=10)
+
+    p_gpt = sub.add_parser("gpt", parents=[common], help="run FineWeb-Edu GPT-50M / 124M scale-up training on Colab")
+    p_gpt.add_argument("--name", default="phase5_fineweb_50m")
+    p_gpt.add_argument("--preset", default="50m")
+    p_gpt.add_argument("--arms", default="std-swiglu,diag-swiglu,sta-swiglu,sta-full")
+    p_gpt.add_argument("--seeds", default="1")
+    p_gpt.add_argument("--total-tokens", type=int, default=1_000_000_000)
+    p_gpt.add_argument("--tokens-per-step", type=int, default=262_144)
+    p_gpt.add_argument("--micro-batch", type=int, default=32)
+    p_gpt.add_argument("--context-len", type=int, default=None)
+    p_gpt.add_argument("--val-tokens", type=int, default=2_621_440)
+    p_gpt.add_argument("--lr", type=float, default=1e-3)
+    p_gpt.add_argument("--min-lr", type=float, default=1e-4)
+    p_gpt.add_argument("--warmup-steps", type=int, default=100)
+    p_gpt.add_argument("--wd", type=float, default=0.1)
+    p_gpt.add_argument("--eval-every", type=int, default=250)
+    p_gpt.add_argument("--log-every", type=int, default=50)
+    p_gpt.add_argument("--save-every", type=int, default=500)
+    p_gpt.add_argument("--m4-backend", default="unrolled", choices=("unrolled", "bmm", "triton"))
+    p_gpt.add_argument("--data-mode", default="fineweb", choices=("fineweb", "codemath"))
+    p_gpt.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True)
+    p_gpt.add_argument("--max-shards", type=int, default=None)
+    p_gpt.add_argument("--synthetic", action="store_true")
+    p_gpt.add_argument("--sync-dir", default=None)
 
     return parser
 

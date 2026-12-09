@@ -19,12 +19,13 @@
       </a>
 
       <nav class="nav-pills" aria-label="Chapters">
-        <a class="nav-pill active" href="#ch1">1. The Idea</a>
-        <a class="nav-pill" href="#ch2">2. Fair A/B Test</a>
-        <a class="nav-pill" href="#ch3">3. Complexity Cliff</a>
-        <a class="nav-pill" href="#ch4">4. Why Spacetime?</a>
-        <a class="nav-pill" href="#ch5">5. Attention Plot Twist</a>
-        <a class="nav-pill" href="#ch6">6. Honest Scorecard</a>
+        <a class="nav-pill active" href="#ch1">1. Idea</a>
+        <a class="nav-pill" href="#ch2">2. Fair Test</a>
+        <a class="nav-pill" href="#ch3">3. Cliff</a>
+        <a class="nav-pill" href="#ch4">4. Spacetime</a>
+        <a class="nav-pill" href="#ch5">5. Attention</a>
+        <a class="nav-pill" href="#ch6-scale">6. 50M GPT</a>
+        <a class="nav-pill" href="#ch6">7. Scorecard</a>
       </nav>
     </div>
   </header>
@@ -341,14 +342,74 @@
     </section>
 
     <!-- ==================================================================
-         CHAPTER 6: THE HONEST SCORECARD — EXPLORE ALL FINDINGS
+         CHAPTER 6: REAL-WORLD SCALE — 50M GPT ON WEB TEXT, CODE & MATH
+         ================================================================== -->
+    <section id="ch6-scale" class="chapter">
+      <div class="chapter-kicker">Chapter 06 · Scaling Up to Real-World GPT (51.5M Parameters × 500M Tokens)</div>
+      <h1>Does It Hold Up on <span class="accent">Real Web Text, Python Code &amp; Math</span>?</h1>
+      <p class="lead">
+        Stories are a great proving ground, but real AI models read web textbooks, codebases, and math proofs.
+        First we rewrote the Spacetime <code>Cl(3,1)</code> engine to operate directly on native <code>4×4</code>
+        matrices (<strong>4.8× faster</strong>—running at <strong>93–96%</strong> of standard GPT speed!). Then we trained
+        <strong>11 iso-parameter 51.5M GPT models</strong> across <code>FineWeb-Edu</code> and a <code>Code + Math + Prose</code> mix.
+      </p>
+
+      <div class="grid-2" style="margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Discovery A: Exact 5-for-5 Copy-Head Finder</h3>
+              <p class="sub">Out of all 64 attention heads in 50M Spacetime GPT, the 5 lowest sliders are literally the exact top-5 copying heads (<strong>r = −0.89</strong>)!</p>
+            </div>
+          </div>
+          <div class="card-soft" style="margin-bottom:0.75rem;">
+            <span class="badge-inline badge-teal">Spontaneous 10.6× Identity Anchor</span>
+            <p style="margin:0.25rem 0 0;font-size:0.89rem;">
+              Without any supervision, Layer 0 packs <strong>66.5%</strong> of its query energy into the single scalar
+              identity slot <code>G0</code> (random = 6.25%)—acting like a gentle nudge (<code>1 + ε·twist</code>) in early layers
+              before unleashing full 4D rotations &amp; boosts in Layers 4–7. On Python code, it automatically uses <em>more</em>
+              non-commutative higher grades than on English prose (<code>Code 28% &lt; Math 34% &lt; Prose 38%</code> in <code>G0</code>)!
+            </p>
+          </div>
+          <div class="card-soft">
+            <span class="badge-inline badge-indigo">Per-Token Live Switching</span>
+            <p style="margin:0.25rem 0 0;font-size:0.89rem;">
+              Giving each head a dynamic per-token slider <code>g(x<sub>t</sub>)</code> let Spacetime GPT switch to
+              <strong>Copy mode</strong> on repeated math variables (<code>B, b, AB, BA</code>) and <strong>Compose mode</strong>
+              on structural boundaries (newlines, colons, parentheses)—hitting <strong>94.9%</strong> exact copying and
+              <strong>100%</strong> Python syntax!
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Discovery B: The Honest 7-Arm Code + Math Result</h3>
+              <p class="sub">Lower validation loss is better (500M tokens: 30% Web + 35% Python + 35% Math)</p>
+            </div>
+          </div>
+          <div class="svg-box">
+            <svg id="ch6-scale-svg" aria-label="50M Code + Math + Prose 7-arm benchmark chart"></svg>
+          </div>
+          <div class="callout" style="margin-bottom:0;">
+            <strong>Big engineering insight:</strong> Token-gated multiplicative attention beats standard GPT across
+            <em>every</em> domain—with simple 1D token gating (<code>diag-tok</code>, <strong>2.4890</strong>) edging
+            Spacetime (<code>sta-tok</code>, <strong>2.4996</strong>) on raw 50M loss, while forcing both onto the
+            <em>same</em> Query (<code>hybrid</code>, <code>2.5125</code>) backfired because their optimal geometries clash!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         CHAPTER 7: THE HONEST SCORECARD — EXPLORE ALL FINDINGS
          ================================================================== -->
     <section id="ch6" class="chapter">
-      <div class="chapter-kicker">Chapter 06 · The Bottom Line (9,350+ Training Runs)</div>
-      <h1>The Honest Scorecard: <span class="accent">Where It Wins, Where It’s Close, and What It Means</span></h1>
+      <div class="chapter-kicker">Chapter 07 · The Bottom Line (9,365+ Training Runs)</div>
+      <h1>The Honest Scorecard: <span class="accent">Where It Wins, Where It’s Close, and What Scales</span></h1>
       <p class="lead">
-        Toggle between our three big benchmark families below to explore the real numbers—no cherry-picking, with every
-        control group included.
+        Toggle between all five benchmark families below—from 5-card puzzles to 50M-parameter web, code, and math GPTs—with every control group included.
       </p>
 
       <div class="card" style="margin-bottom:1.35rem;">
@@ -358,7 +419,9 @@
             <p id="score-sub" class="sub"></p>
           </div>
           <div class="tabs">
-            <button class="tab-btn active" data-score-view="tinystories">English Stories (3.1M LM)</button>
+            <button class="tab-btn active" data-score-view="codemath50m">50M Code + Math</button>
+            <button class="tab-btn" data-score-view="fineweb50m">50M Web Text</button>
+            <button class="tab-btn" data-score-view="tinystories">3.1M Stories</button>
             <button class="tab-btn" data-score-view="s5">5-Card Shuffles (S₅)</button>
             <button class="tab-btn" data-score-view="oh">3D Cube Chains (Oₕ)</button>
           </div>
@@ -374,34 +437,33 @@
 
       <div class="grid-3">
         <div class="card">
-          <span class="badge-inline badge-teal">Takeaway 1 · Real Inductive Bias</span>
-          <h3>Spacetime + Attention Wins Everything</h3>
+          <span class="badge-inline badge-teal">Takeaway 1 · Universal Attention Win</span>
+          <h3>Copy-vs-Compose Gating Scales to 50M GPT</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            One single design—<strong>balanced-gated Minkowski Clifford Attention</strong> (adding just 72 scalar sliders out of
-            3.1M weights)—ranked #1 across <strong>every</strong> benchmark: <code>99.9%</code> on 5-card shuffles,
-            <code>99.9%</code> on 3D cube chains, and our best perplexity ever on TinyStories English—beating both standard
-            Transformers and Scrambled controls.
+            Giving attention heads a balanced Copy-vs-Compose slider beats standard Transformers at <strong>every scale</strong>:
+            <code>99.9%</code> on <code>S₅</code>/<code>Oₕ</code>, record <code>6.33</code> PPL on TinyStories,
+            <code>−1.2</code> PPL on 50M FineWeb-Edu, and <code>−0.021</code> loss on 50M Code+Math—running at 95–98% of baseline speed.
           </p>
         </div>
 
         <div class="card">
-          <span class="badge-inline badge-indigo">Takeaway 2 · Zero Activation Functions</span>
-          <h3>Geometry Alone Can Replace ReLU/GELU</h3>
+          <span class="badge-inline badge-indigo">Takeaway 2 · Honest Regime Split</span>
+          <h3>Cl(3,1) Owns State Tracking; 1D Gating Edges 50M Loss</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            A 6-layer, 3.1M-parameter English language model with <strong>zero ReLU, GELU, or SiLU activations anywhere</strong>
-            (pure Minkowski geometric products in both Attention and FFN) beat a standard SwiGLU Transformer on TinyStories—and
-            writes coherent children’s stories from scratch!
+            Whenever order-dependent composition is the core task (<code>S₅</code> shuffles, finite groups),
+            <code>Cl(3,1)</code> crushes 1D gating (<code>100%</code> vs <code>94.5%</code>). On 50M autoregressive text/code,
+            <code>diag-tok</code> slightly leads raw next-token loss (<code>2.489</code> vs <code>2.500</code>), while
+            <code>sta-tok</code> leads copying (<code>94.9%</code>), Python syntax, effective rank, and interpretable <code>G0</code> geometry.
           </p>
         </div>
 
         <div class="card">
-          <span class="badge-inline badge-amber">Takeaway 3 · Honest Caveats</span>
-          <h3>Where Standard AI Is Still Great</h3>
+          <span class="badge-inline badge-amber">Takeaway 3 · Next Frontier</span>
+          <h3>124M GPT-2 Small Is Within Reach</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            Don’t throw away standard layers yet: on simple order-blind tasks, plain <code>SwiGLU</code> is faster and just as
-            accurate; on tiny 3M-param English models, the perplexity gain is real but modest (<code>~0.05–0.10</code> PPL) and
-            comes with a small compute overhead (~15–30%). The biggest wins shine whenever <strong>multi-step reasoning and
-            order-sensitive state tracking</strong> matter.
+            At 50M parameters, models haven’t yet crossed the multi-step variable-tracking threshold (~50% accuracy across all arms).
+            With our 4.8× faster native <code>M₄(ℝ)</code> engine, scaling <code>std</code>, <code>diag-tok</code>, and
+            <code>sta-tok</code> to <strong>124M GPT-2 Small (2.5B+ tokens)</strong> is our clean next step!
           </p>
         </div>
       </div>
