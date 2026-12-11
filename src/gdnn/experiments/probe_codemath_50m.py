@@ -25,6 +25,7 @@ ARMS = (
     "sta-tok-swiglu",
     "hybrid-swiglu",
     "hybrid-tok-swiglu",
+    "headsplit-tok-swiglu",
 )
 
 # Forced-choice (prompt, correct_single_tok, wrong_single_tok) probes across Python & Math.
@@ -118,6 +119,8 @@ def eval_probes(model: CliffordGPT, enc, device: torch.device) -> dict[str, dict
 @torch.no_grad()
 def probe_domain_grades_and_tok_gates(model: CliffordGPT, enc, device: torch.device) -> dict:
     is_m4 = model.cfg.attn_mode.startswith("geo") or model.cfg.attn_mode.startswith("hybrid")
+    is_headsplit = model.cfg.attn_mode.startswith("headsplit")
+    split_m = (model.cfg.n_heads // 2) * ((model.cfg.d_model // model.cfg.n_heads) // 16)
     out = {}
     for dom, text in DOMAIN_SNIPPETS.items():
         ids = enc.encode(text)
@@ -126,19 +129,38 @@ def probe_domain_grades_and_tok_gates(model: CliffordGPT, enc, device: torch.dev
         _, _, inters = model(x, return_intermediates=True)
 
         g0_by_layer = []
+        g0_diag_by_layer = []
+        g0_sta_by_layer = []
         boost_by_layer = []
         tok_gate_by_layer = []
+        tok_gate_diag_by_layer = []
+        tok_gate_sta_by_layer = []
         for li, inter in enumerate(inters):
-            q = inter["attn"]["q_blade" if is_m4 else "q_m4"][0].float().reshape(-1, 16)
-            ge = grade_energy(q, 4).mean(dim=0).cpu().tolist()
-            st = spacetime_metrics(q, 3, 1)
-            g0_by_layer.append(round(ge[0], 4))
-            boost_by_layer.append(round(st["boost_bivector_frac"], 4))
+            if is_headsplit:
+                # First half of heads are 1D diag (native q_m4 coords); second half are Cl(3,1) (q_blade)!
+                q_diag = inter["attn"]["q_m4"][0, :, :split_m, :].float().reshape(-1, 16)
+                q_sta = inter["attn"]["q_blade"][0, :, split_m:, :].float().reshape(-1, 16)
+                ge_d = grade_energy(q_diag, 4).mean(dim=0).cpu().tolist()
+                ge_s = grade_energy(q_sta, 4).mean(dim=0).cpu().tolist()
+                g0_diag_by_layer.append(round(ge_d[0], 4))
+                g0_sta_by_layer.append(round(ge_s[0], 4))
+                g0_by_layer.append(round(ge_s[0], 4))
+                st = spacetime_metrics(q_sta, 3, 1)
+                boost_by_layer.append(round(st["boost_bivector_frac"], 4))
+            else:
+                q = inter["attn"]["q_blade" if is_m4 else "q_m4"][0].float().reshape(-1, 16)
+                ge = grade_energy(q, 4).mean(dim=0).cpu().tolist()
+                st = spacetime_metrics(q, 3, 1)
+                g0_by_layer.append(round(ge[0], 4))
+                boost_by_layer.append(round(st["boost_bivector_frac"], 4))
             if "gate" in inter["attn"]:
                 g_t = inter["attn"]["gate"]
                 if g_t.ndim == 3 and g_t.shape[1] == len(ids):
                     # Token-conditioned 2-way gate (1, T, M) -> mean across M per token
                     tok_gate_by_layer.append(g_t[0].float().mean(dim=-1).cpu().tolist())
+                    if is_headsplit:
+                        tok_gate_diag_by_layer.append(g_t[0, :, :split_m].float().mean(dim=-1).cpu().tolist())
+                        tok_gate_sta_by_layer.append(g_t[0, :, split_m:].float().mean(dim=-1).cpu().tolist())
                 elif g_t.ndim == 4 and g_t.shape[1] == len(ids) and g_t.shape[-1] == 3:
                     # Token-conditioned 3-way simplex (1, T, M, 3) -> track w_sta (index 2)
                     tok_gate_by_layer.append(g_t[0, ..., 2].float().mean(dim=-1).cpu().tolist())
@@ -148,11 +170,21 @@ def probe_domain_grades_and_tok_gates(model: CliffordGPT, enc, device: torch.dev
             "boost_by_layer": boost_by_layer,
             "mean_g0": round(float(np.mean(g0_by_layer)), 4),
         }
+        if is_headsplit:
+            dom_entry["g0_diag_heads_by_layer"] = g0_diag_by_layer
+            dom_entry["g0_sta_heads_by_layer"] = g0_sta_by_layer
+            dom_entry["mean_g0_diag_heads"] = round(float(np.mean(g0_diag_by_layer)), 4)
+            dom_entry["mean_g0_sta_heads"] = round(float(np.mean(g0_sta_by_layer)), 4)
         if tok_gate_by_layer:
             # Average token gate across mid/late layers (L4..L7) to see which tokens trigger Copy vs. Compose!
             arr = np.asarray(tok_gate_by_layer)  # (L, T)
             dom_entry["tok_gate_layer_means"] = [round(float(v), 4) for v in arr.mean(axis=1)]
             dom_entry["tok_gate_layer_stds"] = [round(float(v), 4) for v in arr.std(axis=1)]
+            if is_headsplit and tok_gate_diag_by_layer:
+                arr_d = np.asarray(tok_gate_diag_by_layer)
+                arr_s = np.asarray(tok_gate_sta_by_layer)
+                dom_entry["tok_gate_diag_layer_means"] = [round(float(v), 4) for v in arr_d.mean(axis=1)]
+                dom_entry["tok_gate_sta_layer_means"] = [round(float(v), 4) for v in arr_s.mean(axis=1)]
             late_tok_g = arr[4:].mean(axis=0)  # (T,)
             pairs = sorted([(round(float(g), 4), toks[i], i) for i, g in enumerate(late_tok_g)])
             dom_entry["lowest_gate_tokens_L4_7"] = pairs[:8]
@@ -179,6 +211,9 @@ def main() -> None:
     results = {}
     for arm in ARMS:
         p = models_root / f"50m_{arm}_s1" / "best.pt"
+        if not p.exists():
+            print(f"Skipping {arm} (missing {p})", flush=True)
+            continue
         print(f"=== Probing Phase 5B {arm} on {device} ===", flush=True)
         model, ckpt = load_gpt_checkpoint(p, device)
         ind_copy = eval_induction_copy_acc(model, device)
@@ -226,6 +261,8 @@ def main() -> None:
         "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for arm in ARMS:
+        if arm not in results:
+            continue
         r = results[arm]
         run = r["run"] or {}
         dom = run.get("best_domain_val_loss") or {}
@@ -246,11 +283,37 @@ def main() -> None:
         "| Arm | Domain | Mean G0 | L0..L7 |",
         "| :--- | :--- | ---: | :--- |",
     ]
-    for arm in ("sta-swiglu", "sta-tok-swiglu", "hybrid-swiglu", "hybrid-tok-swiglu", "diag-swiglu", "diag-tok-swiglu", "std-swiglu"):
+    for arm in (
+        "headsplit-tok-swiglu",
+        "sta-swiglu",
+        "sta-tok-swiglu",
+        "hybrid-swiglu",
+        "hybrid-tok-swiglu",
+        "diag-swiglu",
+        "diag-tok-swiglu",
+        "std-swiglu",
+    ):
+        if arm not in results:
+            continue
         for dom in ("code", "math", "prose"):
             dg = results[arm]["domain_geometry"][dom]
             arr_str = ", ".join(f"{v:.2f}" for v in dg["g0_by_layer"])
             md.append(f"| `{arm}` | `{dom}` | {dg['mean_g0']:.3f} | `[{arr_str}]` |")
+
+    if "headsplit-tok-swiglu" in results:
+        md += [
+            "",
+            "## 4. Disjoint Head-Split Geometry Check (`headsplit-tok-swiglu`: H0–H3 Diag vs. H4–H7 Cl(3,1))",
+            "| Domain | Diag Heads `G0` (H0–H3) | Cl(3,1) Heads `G0` (H4–H7) | Diag L0..L7 | Cl(3,1) L0..L7 |",
+            "| :--- | ---: | ---: | :--- | :--- |",
+        ]
+        for dom in ("code", "math", "prose"):
+            dg = results["headsplit-tok-swiglu"]["domain_geometry"][dom]
+            d_str = ", ".join(f"{v:.2f}" for v in dg["g0_diag_heads_by_layer"])
+            s_str = ", ".join(f"{v:.2f}" for v in dg["g0_sta_heads_by_layer"])
+            md.append(
+                f"| `{dom}` | {dg['mean_g0_diag_heads']:.3f} | **{dg['mean_g0_sta_heads']:.3f}** | `[{d_str}]` | `[{s_str}]` |"
+            )
 
     if "sta-tok-swiglu" in results:
         md += ["", "## 3. Token-Conditioned Gate `g_h(x_t)` Inspection (`sta-tok-swiglu`, L4–L7)"]

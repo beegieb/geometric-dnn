@@ -44,6 +44,7 @@
       <button class="tab-btn" data-tab="universe" role="tab">4. Concept Universe (3D)</button>
       <button class="tab-btn" data-tab="scorecard" role="tab">5. Honest Scorecard</button>
       <button class="tab-btn" data-tab="codemath" role="tab">6. Code + Math Lab</button>
+      <button class="tab-btn" data-tab="scale124m" role="tab">7. 124M Scale-Up</button>
     </nav>
   </header>
 
@@ -381,18 +382,18 @@
     <section class="panel" id="tab-codemath">
       <div class="hero-explainer">
         <div>
-          <span class="eyebrow">Phase 5B + 5C · 30% FineWeb-Edu + 35% Python + 35% FineMath-4+ (7 Arms)</span>
+          <span class="eyebrow">Phase 5B + 5C + Gatekeeper · 30% FineWeb-Edu + 35% Python + 35% FineMath-4+ (8 Arms)</span>
           <h2>What happens when real Code &amp; Math enter the training mix?</h2>
           <p>
-            We trained <strong>7 iso-parameter 50M GPT models</strong> on 500M tokens of Python code, math proofs, and web prose.
+            We trained <strong>8 iso-parameter 50M GPT models</strong> on 500M tokens of Python code, math proofs, and web prose.
             Token-conditioned gating (<code>g(x<sub>t</sub>)</code>) lifted <strong>both</strong> 1D gating (<code>diag-tok-swiglu</code>, #1 loss <strong>2.4890</strong>)
-            and Spacetime attention (<code>sta-tok-swiglu</code>, #1 induction <strong>94.9%</strong> &amp; #1 Python syntax <strong>+3.17</strong>),
-            while our 3-way shared-<code>Q</code> hybrid uncovered a crisp geometric interference law.
+            and Spacetime attention (<code>sta-tok-swiglu</code>, #1 induction <strong>94.9%</strong> &amp; #1 Python syntax <strong>+3.17</strong>).
+            Crucially, sharing one query <code>Q</code> in <code>hybrid-tok</code> crushed <code>G0</code> in half (worse than <code>std</code>), whereas splitting heads cleanly in our <strong>Disjoint Head-Split Gatekeeper</strong> (<code>headsplit-tok-swiglu</code>, #3 at <strong>2.4953</strong>) completely cured interference!
           </p>
         </div>
         <div class="callout-kpi">
           <div class="kpi-big">2.4890</div>
-          <div class="kpi-label">#1 Mix Loss: <code>diag-tok-swiglu</code> (beats std <code>2.5104</code> across all 3 domains)</div>
+          <div class="kpi-label">#1 Mix Loss: <code>diag-tok-swiglu</code> (<code>headsplit-tok</code> cured interference: <code>2.5136 → 2.4953</code>)</div>
         </div>
       </div>
 
@@ -419,7 +420,7 @@
       <div class="grid-2">
         <div class="card">
           <div class="card-header-row">
-            <h3>7-Arm Code + Math + Prose Leaderboard</h3>
+            <h3>8-Arm Code + Math + Prose Leaderboard</h3>
             <div class="seg-control" id="cm-metric-toggle">
               <button class="seg-btn active" data-metric="mix">Val Mix</button>
               <button class="seg-btn" data-metric="code">Val Code</button>
@@ -442,8 +443,88 @@
       </div>
 
       <div class="card">
-        <h3>Complete 7-Arm Phase 5B/5C Comparison Table</h3>
+        <h3>Complete 8-Arm Phase 5B/5C + Gatekeeper Comparison Table</h3>
         <div class="table-wrap" id="cm-full-table"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: 124M GPT-2 SMALL SCALE-UP (PHASE 6) ==================== -->
+    <section class="panel" id="tab-scale124m">
+      <div class="hero-explainer">
+        <div>
+          <span class="eyebrow">Phase 6 · 124M GPT-2 Small × 2.5B Tokens (Code + Math + Prose)</span>
+          <h2>Scaling to GPT-2 Small: 3-Stage Spacetime Circuits &amp; Causal Stage Surgery</h2>
+          <p>
+            Scaling from 50M (500M tok) to <strong>124M parameters × 2.5B tokens</strong> pushed both token-gated models below <strong>8.0 PPL</strong> ahead of standard GPT (<code>diag-tok 2.0725</code>, <code>sta-tok 2.0764</code> vs. <code>std 2.0863</code>) and <strong>shrank the <code>sta-tok</code> vs. <code>diag-tok</code> gap 2.7× overall (6.4× on Python Code!)</strong>.
+            Inside 124M <code>sta-tok-swiglu</code>, all 12 layers self-organized into a crisp <strong>3-stage geometric circuit</strong>—and causal surgery proved every stage is functionally essential.
+          </p>
+        </div>
+        <div class="callout-kpi">
+          <div class="kpi-big">7.98 PPL</div>
+          <div class="kpi-label"><code>sta-tok-swiglu</code> 124M (#1 Copy <strong>96.4%</strong>, 13.1× L0 <code>G0</code>, <code>+0.70</code> Non-Comm margin)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3>The 3-Stage 12-Layer Spacetime Circuit (<code>sta-tok-swiglu</code> L0 → L11)</h3>
+            <p class="muted-note">
+              <strong>Stage 1 (L0–L4):</strong> Near-identity Lie perturbations (<code>G0</code> hits <strong>82%</strong> Math / <strong>80%</strong> Prose — 13.1× random!).
+              <strong>Stage 2 (L5–L7):</strong> Linear Copy / Induction bottleneck (<code>g(x<sub>t</sub>)</code> dips to <strong>0.42–0.45</strong>).
+              <strong>Stage 3 (L8–L11):</strong> Full non-commutative Clifford composition (<code>G0</code> drops to <strong>15–19%</strong> while <code>g(x<sub>t</sub>)</code> surges to <strong>0.66</strong>!).
+            </p>
+          </div>
+          <div class="seg-control" id="p6-domain-toggle">
+            <button class="seg-btn active" data-dom="math">Math</button>
+            <button class="seg-btn" data-dom="code">Python Code</button>
+            <button class="seg-btn" data-dom="prose">Physics Prose</button>
+          </div>
+        </div>
+        <svg id="p6-circuit-svg" class="chart-svg" viewBox="0 0 1040 296"></svg>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h3>124M Causal Stage-Surgery Lab</h3>
+              <p class="muted-note">Compare exact causal ablations of Stage 1, Stage 2, Stage 3, dynamic token gating (<code>freeze</code>), and ONLY the 8 top induction heads (out of 144!).</p>
+            </div>
+            <div class="seg-control" id="p6-surgery-arm-toggle">
+              <button class="seg-btn active" data-arm="sta-tok-swiglu">sta-tok</button>
+              <button class="seg-btn" data-arm="diag-tok-swiglu">diag-tok</button>
+            </div>
+          </div>
+          <div class="table-wrap" id="p6-surgery-table"></div>
+        </div>
+
+        <div class="card">
+          <h3>2.5B Token Learning Curve (124M × 3 Arms)</h3>
+          <p class="muted-note">Both token-gated models pull ahead early and maintain a clean sub-8.0 PPL advantage through 2.5B tokens; on Python Code, <code>sta-tok</code> beat <code>diag-tok</code> in 10 of 24 checkpoints.</p>
+          <svg id="p6-curve-svg" class="chart-svg" viewBox="0 0 540 270"></svg>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3>124M Stage-by-Stage Token Gate <code>g(x<sub>t</sub>)</code> Highlighter (<code>sta-tok-swiglu</code>)</h3>
+            <p class="muted-note">Switch between Stage 1 (<code>L0–L4</code>), Stage 2 Copy Bottleneck (<code>L5–L7</code>), and Stage 3 Clifford Composition Surge (<code>L8–L11</code>) on the active domain.</p>
+          </div>
+          <div class="seg-control" id="p6-stage-toggle">
+            <button class="seg-btn" data-stage="stage1_L0_4_tok_gate">Stage 1 (L0–L4)</button>
+            <button class="seg-btn" data-stage="stage2_L5_7_tok_gate">Stage 2 (L5–L7)</button>
+            <button class="seg-btn active" data-stage="stage3_L8_11_tok_gate">Stage 3 (L8–L11)</button>
+          </div>
+        </div>
+        <div id="p6-token-heatmap" class="tok-heatmap-box"></div>
+        <div id="p6-tok-stats" class="muted-note" style="margin-top:10px;margin-bottom:0"></div>
+      </div>
+
+      <div class="card">
+        <h3>Complete 124M × 2.5B Scorecard: Val Loss, HellaSwag (2K) &amp; 60-Item Reasoning Suite</h3>
+        <div class="table-wrap" id="p6-scorecard-table"></div>
       </div>
     </section>
   </main>

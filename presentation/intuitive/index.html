@@ -24,7 +24,7 @@
         <a class="nav-pill" href="#ch3">3. Cliff</a>
         <a class="nav-pill" href="#ch4">4. Spacetime</a>
         <a class="nav-pill" href="#ch5">5. Attention</a>
-        <a class="nav-pill" href="#ch6-scale">6. 50M GPT</a>
+        <a class="nav-pill" href="#ch6-scale">6. 124M GPT</a>
         <a class="nav-pill" href="#ch6">7. Scorecard</a>
       </nav>
     </div>
@@ -342,42 +342,41 @@
     </section>
 
     <!-- ==================================================================
-         CHAPTER 6: REAL-WORLD SCALE — 50M GPT ON WEB TEXT, CODE & MATH
+         CHAPTER 6: REAL-WORLD SCALE — 50M TO 124M GPT-2 SMALL (2.5B TOKENS)
          ================================================================== -->
     <section id="ch6-scale" class="chapter">
-      <div class="chapter-kicker">Chapter 06 · Scaling Up to Real-World GPT (51.5M Parameters × 500M Tokens)</div>
+      <div class="chapter-kicker">Chapter 06 · Scaling Up to Real-World GPT (50M → 124M GPT-2 Small × 2.5B Tokens)</div>
       <h1>Does It Hold Up on <span class="accent">Real Web Text, Python Code &amp; Math</span>?</h1>
       <p class="lead">
         Stories are a great proving ground, but real AI models read web textbooks, codebases, and math proofs.
         First we rewrote the Spacetime <code>Cl(3,1)</code> engine to operate directly on native <code>4×4</code>
-        matrices (<strong>4.8× faster</strong>—running at <strong>93–96%</strong> of standard GPT speed!). Then we trained
-        <strong>11 iso-parameter 51.5M GPT models</strong> across <code>FineWeb-Edu</code> and a <code>Code + Math + Prose</code> mix.
+        matrices (<strong>4.8× faster</strong>—running at <strong>93–96%</strong> of standard GPT speed!). Then we ran
+        <strong>12 controlled 51.5M GPT experiments</strong> before scaling the top 3 architectures all the way up to
+        <strong>124M GPT-2 Small × 2.5 Billion tokens</strong> (12 layers, 144 attention heads).
       </p>
 
       <div class="grid-2" style="margin-bottom:1.25rem;">
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>Discovery A: Exact 5-for-5 Copy-Head Finder</h3>
-              <p class="sub">Out of all 64 attention heads in 50M Spacetime GPT, the 5 lowest sliders are literally the exact top-5 copying heads (<strong>r = −0.89</strong>)!</p>
+              <h3>Discovery A: A Self-Organized 3-Stage 12-Layer Brain</h3>
+              <p class="sub">With zero architectural hints, 124M Spacetime GPT splits its 12 layers into three causally verified stages!</p>
             </div>
           </div>
           <div class="card-soft" style="margin-bottom:0.75rem;">
-            <span class="badge-inline badge-teal">Spontaneous 10.6× Identity Anchor</span>
+            <span class="badge-inline badge-teal">Stage 1 → 2 → 3 Pipeline (L0–L11)</span>
             <p style="margin:0.25rem 0 0;font-size:0.89rem;">
-              Without any supervision, Layer 0 packs <strong>66.5%</strong> of its query energy into the single scalar
-              identity slot <code>G0</code> (random = 6.25%)—acting like a gentle nudge (<code>1 + ε·twist</code>) in early layers
-              before unleashing full 4D rotations &amp; boosts in Layers 4–7. On Python code, it automatically uses <em>more</em>
-              non-commutative higher grades than on English prose (<code>Code 28% &lt; Math 34% &lt; Prose 38%</code> in <code>G0</code>)!
+              <strong>Layers 0–4 (Identity Anchor):</strong> Packs <strong>81.6%</strong> of its query energy into the single scalar identity slot <code>G0</code> (13× random!), making gentle early nudges.
+              <strong>Layers 5–7 (Copy Bottleneck):</strong> Slides the per-token gate down to <code>g ≈ 0.42</code> to copy exact variables and names.
+              <strong>Layers 8–11 (Full 4D Composition):</strong> Drops <code>G0</code> to 19% and pushes <code>g → 0.66</code> to unleash full non-commutative rotations &amp; boosts for algebra and syntax!
             </p>
           </div>
           <div class="card-soft">
-            <span class="badge-inline badge-indigo">Per-Token Live Switching</span>
+            <span class="badge-inline badge-indigo">8-Head Surgical Proof (5.6% of Heads!)</span>
             <p style="margin:0.25rem 0 0;font-size:0.89rem;">
-              Giving each head a dynamic per-token slider <code>g(x<sub>t</sub>)</code> let Spacetime GPT switch to
-              <strong>Copy mode</strong> on repeated math variables (<code>B, b, AB, BA</code>) and <strong>Compose mode</strong>
-              on structural boundaries (newlines, colons, parentheses)—hitting <strong>94.9%</strong> exact copying and
-              <strong>100%</strong> Python syntax!
+              We ran 8 exact causal brain-surgery tests: disabling Stage 1 wrecks Code/Math perplexity (<code>1.85 → 3,073</code>),
+              and flipping just the <strong>8 strongest copying heads</strong> (out of 144!) to Compose mode drops exact copying from
+              <strong>94.9% → 0.0%</strong> while barely touching prose—and actually <em>boosting</em> Math Algebra from <strong>80% → 87%</strong>!
             </p>
           </div>
         </div>
@@ -385,18 +384,21 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>Discovery B: The Honest 7-Arm Code + Math Result</h3>
-              <p class="sub">Lower validation loss is better (500M tokens: 30% Web + 35% Python + 35% Math)</p>
+              <h3 id="ch6-viz-title">Discovery B: 124M 3-Stage Circuit (L0 → L11)</h3>
+              <p id="ch6-viz-sub" class="sub">Math prompt: Scalar Identity G0 % (teal bars) &amp; dynamic gate g(xₜ) (indigo line)</p>
+            </div>
+            <div class="tabs" id="ch6-viz-tabs">
+              <button class="tab-btn active" data-ch6-viz="124m">124M Circuit</button>
+              <button class="tab-btn" data-ch6-viz="50m">50M 8-Arm Gatekeeper</button>
             </div>
           </div>
           <div class="svg-box">
-            <svg id="ch6-scale-svg" aria-label="50M Code + Math + Prose 7-arm benchmark chart"></svg>
+            <svg id="ch6-scale-svg" aria-label="124M 3-stage spacetime circuit and 50M 8-arm benchmark chart"></svg>
           </div>
-          <div class="callout" style="margin-bottom:0;">
-            <strong>Big engineering insight:</strong> Token-gated multiplicative attention beats standard GPT across
-            <em>every</em> domain—with simple 1D token gating (<code>diag-tok</code>, <strong>2.4890</strong>) edging
-            Spacetime (<code>sta-tok</code>, <strong>2.4996</strong>) on raw 50M loss, while forcing both onto the
-            <em>same</em> Query (<code>hybrid</code>, <code>2.5125</code>) backfired because their optimal geometries clash!
+          <div id="ch6-viz-callout" class="callout" style="margin-bottom:0;">
+            <strong>Scaling convergence:</strong> Growing from 50M → 124M shrank the raw-loss gap between Spacetime
+            (<code>sta-tok</code>, <strong>2.0764</strong>) and 1D Token-Gating (<code>diag-tok</code>, <strong>2.0725</strong>)
+            by <strong>2.7× overall</strong> and <strong>6.4× on Python Code</strong>—while both easily beat Standard GPT (<code>2.0863</code>)!
           </div>
         </div>
       </div>
@@ -406,10 +408,10 @@
          CHAPTER 7: THE HONEST SCORECARD — EXPLORE ALL FINDINGS
          ================================================================== -->
     <section id="ch6" class="chapter">
-      <div class="chapter-kicker">Chapter 07 · The Bottom Line (9,365+ Training Runs)</div>
+      <div class="chapter-kicker">Chapter 07 · The Bottom Line (9,369+ Training Runs)</div>
       <h1>The Honest Scorecard: <span class="accent">Where It Wins, Where It’s Close, and What Scales</span></h1>
       <p class="lead">
-        Toggle between all five benchmark families below—from 5-card puzzles to 50M-parameter web, code, and math GPTs—with every control group included.
+        Toggle between all six benchmark families below—from 5-card puzzles all the way to 124M GPT-2 Small trained on 2.5 Billion web, code, and math tokens—with every control group included.
       </p>
 
       <div class="card" style="margin-bottom:1.35rem;">
@@ -419,7 +421,8 @@
             <p id="score-sub" class="sub"></p>
           </div>
           <div class="tabs">
-            <button class="tab-btn active" data-score-view="codemath50m">50M Code + Math</button>
+            <button class="tab-btn active" data-score-view="scale124m">124M GPT-2 Small</button>
+            <button class="tab-btn" data-score-view="codemath50m">50M Code + Math</button>
             <button class="tab-btn" data-score-view="fineweb50m">50M Web Text</button>
             <button class="tab-btn" data-score-view="tinystories">3.1M Stories</button>
             <button class="tab-btn" data-score-view="s5">5-Card Shuffles (S₅)</button>
@@ -438,32 +441,30 @@
       <div class="grid-3">
         <div class="card">
           <span class="badge-inline badge-teal">Takeaway 1 · Universal Attention Win</span>
-          <h3>Copy-vs-Compose Gating Scales to 50M GPT</h3>
+          <h3>Copy-vs-Compose Gating Scales to 124M GPT</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            Giving attention heads a balanced Copy-vs-Compose slider beats standard Transformers at <strong>every scale</strong>:
+            Giving attention heads a per-token Copy-vs-Compose slider beats standard Transformers at <strong>every scale</strong>:
             <code>99.9%</code> on <code>S₅</code>/<code>Oₕ</code>, record <code>6.33</code> PPL on TinyStories,
-            <code>−1.2</code> PPL on 50M FineWeb-Edu, and <code>−0.021</code> loss on 50M Code+Math—running at 95–98% of baseline speed.
+            <code>−1.2</code> PPL at 50M, and <code>−0.014</code> loss at <strong>124M × 2.5B</strong>—running at 95–98% of baseline speed.
           </p>
         </div>
 
         <div class="card">
-          <span class="badge-inline badge-indigo">Takeaway 2 · Honest Regime Split</span>
-          <h3>Cl(3,1) Owns State Tracking; 1D Gating Edges 50M Loss</h3>
+          <span class="badge-inline badge-indigo">Takeaway 2 · Honest Convergence at 124M</span>
+          <h3>1D Edges Raw Loss; Spacetime Converges &amp; Leads Structure</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            Whenever order-dependent composition is the core task (<code>S₅</code> shuffles, finite groups),
-            <code>Cl(3,1)</code> crushes 1D gating (<code>100%</code> vs <code>94.5%</code>). On 50M autoregressive text/code,
-            <code>diag-tok</code> slightly leads raw next-token loss (<code>2.489</code> vs <code>2.500</code>), while
-            <code>sta-tok</code> leads copying (<code>94.9%</code>), Python syntax, effective rank, and interpretable <code>G0</code> geometry.
+            Scaling 50M → 124M cut Spacetime's raw-loss gap vs. 1D gating <strong>2.7× overall</strong> and <strong>6.4× on Code</strong>
+            (<code>2.0764</code> vs <code>2.0725</code>). Meanwhile <code>sta-tok</code> leads exact copying (<strong>96.4%</strong>),
+            Math Algebra (<strong>80%</strong>), Order Sensitivity (<strong>+0.70 nats</strong>), and Python algorithms PPL (<strong>1.85</strong>).
           </p>
         </div>
 
         <div class="card">
-          <span class="badge-inline badge-amber">Takeaway 3 · Next Frontier</span>
-          <h3>124M GPT-2 Small Is Within Reach</h3>
+          <span class="badge-inline badge-amber">Takeaway 3 · Verified Design Rules</span>
+          <h3>3-Stage Circuit &amp; Disjoint Head-Split Rule</h3>
           <p class="sub" style="color:var(--ink-2);line-height:1.55;">
-            At 50M parameters, models haven’t yet crossed the multi-step variable-tracking threshold (~50% accuracy across all arms).
-            With our 4.8× faster native <code>M₄(ℝ)</code> engine, scaling <code>std</code>, <code>diag-tok</code>, and
-            <code>sta-tok</code> to <strong>124M GPT-2 Small (2.5B+ tokens)</strong> is our clean next step!
+            Causal surgery proved 124M Spacetime builds a clean 3-stage pipeline (Identity → Copy → Compose). And our 50M Gatekeeper
+            proved 1D and <code>Cl(3,1)</code> heads coexist cleanly once separated (<code>headsplit-tok</code> jumped <strong>#8 → #3</strong>)—ready for 350M+ scale!
           </p>
         </div>
       </div>

@@ -32,10 +32,17 @@ def test_gpt_presets_and_iso_params():
     assert p_sta - p_std == cfg_std.n_layers * (cfg_std.d_model // 16)
     assert ne_sta - ne_std == 256
 
-    # Check 124M preset size without allocating full GPU memory (meta device).
+    # Exact iso-parameter parity across token-gated families (diag-tok == sta-tok == headsplit-tok)!
     with torch.device("meta"):
-        p_124, _ = CliffordGPT(GPTConfig.from_preset("124m", "sta-swiglu")).count_params()
-    assert 122_000_000 < p_124 < 126_000_000
+        p_dtok, _ = CliffordGPT(GPTConfig.from_preset("50m", "diag-tok-swiglu")).count_params()
+        p_stok, _ = CliffordGPT(GPTConfig.from_preset("50m", "sta-tok-swiglu")).count_params()
+        p_htok, _ = CliffordGPT(GPTConfig.from_preset("50m", "headsplit-tok-swiglu")).count_params()
+        p_124_dtok, _ = CliffordGPT(GPTConfig.from_preset("124m", "diag-tok-swiglu")).count_params()
+        p_124_stok, _ = CliffordGPT(GPTConfig.from_preset("124m", "sta-tok-swiglu")).count_params()
+        p_124_htok, _ = CliffordGPT(GPTConfig.from_preset("124m", "headsplit-tok-swiglu")).count_params()
+    assert p_dtok == p_stok == p_htok
+    assert p_124_dtok == p_124_stok == p_124_htok
+    assert 122_000_000 < p_124_htok < 126_000_000
 
 
 @pytest.mark.parametrize("arm", list(GPT_ARMS.keys()))
@@ -62,7 +69,7 @@ def test_gpt_causality_gradients_and_blade_intermediates(arm: str):
     assert all(0.0 <= v <= 1.0 for v in metrics.values())
 
     # Step-0 balanced gate initialization check (g_h == 0.5 or 3-way simplex == 1/3 exactly).
-    if arm in ("diag-swiglu", "sta-swiglu", "sta-full"):
+    if arm in ("diag-swiglu", "sta-swiglu", "sta-full", "headsplit-swiglu"):
         gs = model.head_gate_summary()
         assert gs is not None
         assert gs["mean"] == pytest.approx(0.5, abs=1e-6)
@@ -72,7 +79,7 @@ def test_gpt_causality_gradients_and_blade_intermediates(arm: str):
         assert gs["mean_copy"] == pytest.approx(1.0 / 3.0, abs=1e-4)
         assert gs["mean_diag"] == pytest.approx(1.0 / 3.0, abs=1e-4)
         assert gs["mean_sta"] == pytest.approx(1.0 / 3.0, abs=1e-4)
-    elif arm in ("diag-tok-swiglu", "sta-tok-swiglu", "sta-tok-full"):
+    elif arm in ("diag-tok-swiglu", "sta-tok-swiglu", "sta-tok-full", "headsplit-tok-swiglu"):
         g_tok = inters[0]["attn"]["gate"]
         torch.testing.assert_close(g_tok, torch.full_like(g_tok, 0.5), atol=1e-6, rtol=1e-6)
     elif arm == "hybrid-tok-swiglu":
@@ -198,3 +205,77 @@ def test_codemath_interleaved_shards_and_multidomain_eval(tmp_path: Path):
     txt = (out_dir / "report.md").read_text()
     assert "Val Prose" in txt and "Val Code" in txt and "Val Math" in txt
     assert "sta-swiglu" in txt and "sta-tok-swiglu" in txt
+
+
+def test_headsplit_exact_equivalence_and_disjoint_isolation():
+    from gdnn.m4_fused import m4_geo_gate, m4_headsplit_gate
+
+    torch.manual_seed(7)
+    q = torch.randn(2, 5, 8, 16, requires_grad=True)
+    c = torch.randn(2, 5, 8, 16, requires_grad=True)
+    logits = torch.randn(2, 5, 8, requires_grad=True)
+    split_m = 4
+
+    out = m4_headsplit_gate(q, c, logits, split_m=split_m)
+    # First half must match 1D Hadamard diag-tok gate exactly.
+    q_d, c_d, l_d = q[..., :split_m, :], c[..., :split_m, :], logits[..., :split_m]
+    q_d_hat = q_d / (q_d.float().pow(2).mean(dim=-1, keepdim=True) + 1e-6).sqrt()
+    g_d = torch.sigmoid(l_d.float()).unsqueeze(-1)
+    denom_d = ((1.0 - g_d).pow(2) + g_d.pow(2)).sqrt()
+    ref_d = ((1.0 - g_d) / denom_d) * c_d + (g_d / denom_d) * (q_d_hat * c_d)
+    torch.testing.assert_close(out[..., :split_m, :], ref_d, atol=1e-5, rtol=1e-5)
+
+    # Second half must match m4_geo_gate (Cl(3,1)) exactly.
+    ref_s = m4_geo_gate(q[..., split_m:, :], c[..., split_m:, :], logits[..., split_m:])
+    torch.testing.assert_close(out[..., split_m:, :], ref_s, atol=1e-5, rtol=1e-5)
+
+    # Disjoint isolation: loss on STA half must have zero gradient on Diag half queries!
+    out[..., split_m:, :].pow(2).sum().backward()
+    assert q.grad is not None
+    assert q.grad[..., :split_m, :].abs().max().item() == 0.0
+    assert q.grad[..., split_m:, :].abs().max().item() > 0.0
+
+
+def test_fineweb_trainer_chunked_resume(tmp_path: Path):
+    out_dir = tmp_path / "gpt_chunked"
+    base_args = [
+        "--preset",
+        "tiny",
+        "--arms",
+        "sta-tok-swiglu",
+        "--seeds",
+        "1",
+        "--context-len",
+        "32",
+        "--micro-batch",
+        "2",
+        "--tokens-per-step",
+        "128",
+        "--total-tokens",
+        "512",  # 4 total steps
+        "--val-tokens",
+        "128",
+        "--eval-every",
+        "2",
+        "--save-every",
+        "2",
+        "--max-steps-this-run",
+        "2",
+        "--synthetic",
+        "--no-compile",
+        "--device",
+        "cpu",
+        "--out-dir",
+        str(out_dir),
+    ]
+    # Chunk 1: steps 0->2, pauses cleanly keeping latest.pt and NOT writing runs.jsonl yet.
+    fineweb_main(base_args)
+    assert (out_dir / "models" / "tiny_sta-tok-swiglu_s1" / "latest.pt").exists()
+    assert not (out_dir / "runs.jsonl").exists()
+
+    # Chunk 2: resumes steps 2->4, completes cleanly, writes runs.jsonl + report.md, cleans latest.pt.
+    fineweb_main(base_args)
+    assert (out_dir / "runs.jsonl").exists()
+    assert (out_dir / "report.md").exists()
+    assert (out_dir / "models" / "tiny_sta-tok-swiglu_s1" / "best.pt").exists()
+    assert not (out_dir / "models" / "tiny_sta-tok-swiglu_s1" / "latest.pt").exists()

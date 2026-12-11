@@ -101,7 +101,7 @@
       {
         num: `${totalRuns.toLocaleString()}+`,
         cls: "teal",
-        lbl: "Controlled neural-net training runs across puzzles, sequences & English stories",
+        lbl: "Controlled training runs from 8 puzzle worlds up to 124M GPT-2 Small × 2.5B tokens",
       },
       {
         num: "8 / 8",
@@ -1425,16 +1425,22 @@
   }
 
   // --------------------------------------------------------------------------
-  // CHAPTER 6: 50M REAL-WORLD GPT SCALE-UP (WEB, CODE & MATH)
+  // CHAPTER 6: 50M → 124M REAL-WORLD GPT SCALE-UP (WEB, CODE & MATH)
   // --------------------------------------------------------------------------
   function initScaleUpChapter() {
     const svg = document.getElementById("ch6-scale-svg");
+    const titleEl = document.getElementById("ch6-viz-title");
+    const subEl = document.getElementById("ch6-viz-sub");
+    const calloutEl = document.getElementById("ch6-viz-callout");
+    const tabBtns = Array.from(document.querySelectorAll("#ch6-viz-tabs [data-ch6-viz]"));
     const p5 = DATA.phases && DATA.phases.phase5;
-    if (!svg || !p5 || !p5.codemath50m || !p5.codemath50m.length) return;
+    const p6 = DATA.phases && DATA.phases.phase6;
+    if (!svg || (!p5 && !p6)) return;
 
     const LABELS = {
       "diag-tok-swiglu": { label: "1D Token-Gate (diag-tok)", color: "#4f46e5", hi: true },
       "diag-swiglu": { label: "1D Static Gate (diag)", color: "#6366f1", hi: false },
+      "headsplit-tok-swiglu": { label: "Disjoint Head-Split (4+4)", color: "#059669", hi: true },
       "sta-tok-swiglu": { label: "Spacetime Token-Gate (sta-tok)", color: "#0d9488", hi: true },
       "sta-swiglu": { label: "Spacetime Static (sta)", color: "#14b8a6", hi: false },
       "std-swiglu": { label: "Standard GPT (std)", color: "#64748b", hi: false },
@@ -1442,46 +1448,153 @@
       "hybrid-tok-swiglu": { label: "Shared-Q Hybrid (token)", color: "#b45309", hi: false },
     };
 
-    const rows = p5.codemath50m.slice().sort((a, b) => a.valMix - b.valMix);
-    svg.innerHTML = "";
-    const W = 520, H = 250;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const padL = 192, padR = 76, padT = 14, padB = 30;
-    const plotW = W - padL - padR;
-    const rowH = (H - padT - padB) / rows.length;
-    const lo = 2.48, hi = 2.52;
+    let vizMode = "124m";
 
-    [2.48, 2.49, 2.50, 2.51, 2.52].forEach((v, idx) => {
-      const x = padL + ((v - lo) / (hi - lo)) * plotW;
-      svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": idx ? "3 3" : "" }));
-      svg.appendChild(el("text", { x, y: H - 12, "text-anchor": "middle", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, v.toFixed(2)));
-    });
+    function renderViz() {
+      svg.innerHTML = "";
+      const W = 520, H = 256;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
-    rows.forEach((r, i) => {
-      const m = LABELS[r.arm] || { label: r.arm, color: "#64748b", hi: false };
-      const cy = padT + i * rowH + rowH / 2;
-      const bh = Math.min(20, rowH * 0.64);
-      const frac = Math.max(0.08, (r.valMix - lo) / (hi - lo));
-      const bw = frac * plotW;
-      svg.appendChild(el("text", {
-        x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
-        "font-size": 10.8, "font-weight": m.hi ? "700" : "500",
-      }, m.label));
-      const rect = el("rect", {
-        x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 5,
-        fill: m.color, opacity: m.hi ? 0.94 : 0.76,
+      const sta124 = ((p6 && p6.codemath124m) || []).find((a) => a.arm === "sta-tok-swiglu");
+      const diag124 = ((p6 && p6.codemath124m) || []).find((a) => a.arm === "diag-tok-swiglu");
+
+      if (vizMode === "124m" && sta124 && sta124.g0ByLayerMath && sta124.g0ByLayerMath.length === 12) {
+        if (titleEl) titleEl.textContent = "Discovery B: 124M 3-Stage Circuit (L0 → L11)";
+        if (subEl) subEl.textContent = "Math prompt: G0 % (teal bars), gate g(xₜ) (indigo line), dashed = 1D diag G0 (~6%)";
+        if (calloutEl) {
+          calloutEl.innerHTML =
+            `<strong>Scaling convergence:</strong> Growing from 50M → 124M shrank the raw-loss gap between Spacetime ` +
+            `(<code>sta-tok</code>, <strong>2.0764</strong>) and 1D Token-Gating (<code>diag-tok</code>, <strong>2.0725</strong>) ` +
+            `by <strong>2.7× overall</strong> and <strong>6.4× on Python Code</strong>—while both easily beat Standard GPT (<code>2.0863</code>)!`;
+        }
+
+        const pl = 42, pr = 42, pt = 30, pb = 30;
+        const plotW = W - pl - pr, plotH = H - pt - pb;
+        const stepX = plotW / 12;
+        const xOf = (i) => pl + (i + 0.5) * stepX;
+        const syG0 = (v) => pt + (1 - v / 0.90) * plotH;
+        const syGate = (g) => pt + (1 - (g - 0.35) / 0.35) * plotH;
+
+        [
+          { l0: 0, l1: 5, fill: "rgba(13,148,136,0.08)", lbl: "S1: Identity", col: "#0f766e" },
+          { l0: 5, l1: 8, fill: "rgba(79,70,229,0.08)", lbl: "S2: Copy", col: "#4338ca" },
+          { l0: 8, l1: 12, fill: "rgba(217,119,6,0.08)", lbl: "S3: Compose", col: "#b45309" },
+        ].forEach((b) => {
+          const bx = pl + b.l0 * stepX, bw = (b.l1 - b.l0) * stepX;
+          svg.appendChild(el("rect", { x: bx, y: pt, width: bw, height: plotH, rx: 4, fill: b.fill }));
+          svg.appendChild(el("text", { x: bx + bw / 2, y: pt - 9, "text-anchor": "middle", fill: b.col, "font-size": 9.5, "font-weight": "700" }, b.lbl));
+        });
+
+        [0, 0.2, 0.4, 0.6, 0.8].forEach((yv) => {
+          const y = syG0(yv);
+          svg.appendChild(el("line", { x1: pl, y1: y, x2: W - pr, y2: y, stroke: "#e4e4e7" }));
+          svg.appendChild(el("text", { x: pl - 6, y: y + 3.5, "text-anchor": "end", fill: "#0f766e", "font-size": 9, "font-family": "JetBrains Mono, monospace" }, `${Math.round(yv * 100)}%`));
+        });
+        [0.40, 0.50, 0.60, 0.70].forEach((g) => {
+          const y = syGate(g);
+          svg.appendChild(el("text", { x: W - pr + 6, y: y + 3.5, fill: "#4f46e5", "font-size": 9, "font-family": "JetBrains Mono, monospace" }, g.toFixed(2)));
+        });
+
+        const gArr = sta124.gateByLayerMath || [];
+        sta124.g0ByLayerMath.forEach((v, i) => {
+          const cx = xOf(i), bw = 18;
+          const y = syG0(v), bh = pt + plotH - y;
+          const r = el("rect", { x: cx - bw / 2, y, width: bw, height: bh, rx: 3.5, fill: "#0d9488", opacity: 0.34 });
+          r.style.cursor = "pointer";
+          r.addEventListener("mousemove", (e) =>
+            showTip(e, `Layer ${i} (124M Spacetime)`, `Scalar Identity G0: <strong>${(v * 100).toFixed(1)}%</strong><br>Mean Gate g(xₜ): <strong>${gArr[i].toFixed(3)}</strong>`)
+          );
+          r.addEventListener("mouseleave", hideTip);
+          svg.appendChild(r);
+          if (i === 0 || i === 4 || i === 11) {
+            const lblY = i === 4 ? y + 14 : y - 5;
+            svg.appendChild(el("text", { x: cx, y: lblY, "text-anchor": "middle", fill: "#0f766e", "font-size": 9, "font-weight": "700", "font-family": "JetBrains Mono, monospace" }, `${Math.round(v * 100)}%`));
+          }
+          svg.appendChild(el("text", { x: cx, y: H - 10, "text-anchor": "middle", fill: "#52525b", "font-size": 9.2, "font-family": "JetBrains Mono, monospace" }, `L${i}`));
+        });
+
+        if (diag124 && diag124.g0ByLayerMath && diag124.g0ByLayerMath.length === 12) {
+          const dPts = diag124.g0ByLayerMath.map((v, i) => `${xOf(i).toFixed(1)},${syG0(v).toFixed(1)}`).join(" ");
+          svg.appendChild(el("polyline", { points: dPts, fill: "none", stroke: "#71717a", "stroke-width": 1.6, "stroke-dasharray": "4 3" }));
+        }
+
+        const gPts = gArr.map((g, i) => `${xOf(i).toFixed(1)},${syGate(g).toFixed(1)}`).join(" ");
+        svg.appendChild(el("polyline", { points: gPts, fill: "none", stroke: "#4f46e5", "stroke-width": 2.6, "stroke-linejoin": "round" }));
+        gArr.forEach((g, i) => {
+          const cx = xOf(i), cy = syGate(g);
+          const c = el("circle", { cx, cy, r: 3.6, fill: "#4f46e5", stroke: "#ffffff", "stroke-width": 1.2 });
+          c.style.cursor = "pointer";
+          c.addEventListener("mousemove", (e) =>
+            showTip(e, `Layer ${i} Token Gate`, `Mean g(xₜ): <strong>${g.toFixed(3)}</strong><br>${i < 5 ? "Stage 1: Identity Anchor" : i < 8 ? "Stage 2: Copy Bottleneck" : "Stage 3: 4D Clifford Compose"}`)
+          );
+          c.addEventListener("mouseleave", hideTip);
+          svg.appendChild(c);
+          if (i === 5 || i === 11) {
+            svg.appendChild(el("text", { x: cx, y: cy - 9, "text-anchor": "middle", fill: "#4338ca", "font-size": 9, "font-weight": "700", "font-family": "JetBrains Mono, monospace" }, `g=${g.toFixed(2)}`));
+          }
+        });
+        return;
+      }
+
+      // 50M 8-Arm Gatekeeper bar chart
+      const rows = ((p5 && p5.codemath50m) || []).slice().sort((a, b) => a.valMix - b.valMix);
+      if (titleEl) titleEl.textContent = `Discovery B: 50M Code + Math (${rows.length} Arms + Head-Split Gatekeeper)`;
+      if (subEl) subEl.textContent = "Lower validation loss is better · splitting heads cures Shared-Q interference (#8 → #3)";
+      if (calloutEl) {
+        calloutEl.innerHTML =
+          `<strong>Disjoint Head-Split Proof:</strong> Mixing 1D &amp; Spacetime on the <em>same</em> Query (<code>hybrid</code>, <code>2.5136</code>, #8) ` +
+          `crushed <code>G0</code> in half. Putting 4 1D + 4 Spacetime heads on <strong>separate heads</strong> (<code>headsplit-tok</code>, <strong>2.4953</strong>) ` +
+          `cured interference completely and jumped from <strong>#8 → #3</strong>!`;
+      }
+
+      const padL = 192, padR = 72, padT = 12, padB = 28;
+      const plotW = W - padL - padR;
+      const rowH = (H - padT - padB) / Math.max(1, rows.length);
+      const lo = 2.48, hi = 2.52;
+
+      [2.48, 2.49, 2.50, 2.51, 2.52].forEach((v, idx) => {
+        const x = padL + ((v - lo) / (hi - lo)) * plotW;
+        svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": idx ? "3 3" : "" }));
+        svg.appendChild(el("text", { x, y: H - 10, "text-anchor": "middle", fill: "#71717a", "font-size": 9.2, "font-family": "JetBrains Mono, monospace" }, v.toFixed(2)));
       });
-      rect.style.cursor = "pointer";
-      rect.addEventListener("mousemove", (e) =>
-        showTip(e, m.label, `Mix Loss: <strong>${r.valMix.toFixed(4)}</strong><br>Code: ${r.valCode.toFixed(4)} · Math: ${r.valMath.toFixed(4)} · Prose: ${r.valProse.toFixed(4)}<br>Induction Copy: <strong>${(r.inductionAcc * 100).toFixed(1)}%</strong>`)
-      );
-      rect.addEventListener("mouseleave", hideTip);
-      svg.appendChild(rect);
-      svg.appendChild(el("text", {
-        x: padL + bw + 7, y: cy + 4, fill: m.color,
-        "font-size": 10.5, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
-      }, r.valMix.toFixed(4)));
+
+      rows.forEach((r, i) => {
+        const m = LABELS[r.arm] || { label: r.arm, color: "#64748b", hi: false };
+        const cy = padT + i * rowH + rowH / 2;
+        const bh = Math.min(18, rowH * 0.64);
+        const frac = Math.max(0.08, (r.valMix - lo) / (hi - lo));
+        const bw = frac * plotW;
+        svg.appendChild(el("text", {
+          x: padL - 10, y: cy + 3.5, "text-anchor": "end", fill: "#18181b",
+          "font-size": 10.4, "font-weight": m.hi ? "700" : "500",
+        }, m.label));
+        const rect = el("rect", {
+          x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 4.5,
+          fill: m.color, opacity: m.hi ? 0.94 : 0.76,
+        });
+        rect.style.cursor = "pointer";
+        rect.addEventListener("mousemove", (e) =>
+          showTip(e, m.label, `Mix Loss: <strong>${r.valMix.toFixed(4)}</strong><br>Code: ${r.valCode.toFixed(4)} · Math: ${r.valMath.toFixed(4)} · Prose: ${r.valProse.toFixed(4)}<br>Induction Copy: <strong>${(r.inductionAcc * 100).toFixed(1)}%</strong>`)
+        );
+        rect.addEventListener("mouseleave", hideTip);
+        svg.appendChild(rect);
+        svg.appendChild(el("text", {
+          x: padL + bw + 6, y: cy + 3.5, fill: m.color,
+          "font-size": 10.2, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+        }, r.valMix.toFixed(4)));
+      });
+    }
+
+    tabBtns.forEach((b) => {
+      b.addEventListener("click", () => {
+        tabBtns.forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        vizMode = b.dataset.ch6Viz;
+        renderViz();
+      });
     });
+
+    renderViz();
   }
 
   // --------------------------------------------------------------------------
@@ -1516,12 +1629,88 @@
       "scrambled-gate[Cl(4,0)] + swiglu": { label: "Scrambled Control (16D)", color: "#b45309", highlight: false },
     };
 
-    let view = "codemath50m";
+    let view = "scale124m";
 
     function render() {
       svg.innerHTML = "";
       const W = 520, H = 265;
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      if (view === "scale124m") {
+        const p6 = (DATA.phases && DATA.phases.phase6) || {};
+        const rows = (p6.codemath124m || []).slice().sort((a, b) => a.valMix - b.valMix);
+        const P6_META = {
+          "diag-tok-swiglu": { label: "1D Token-Gate (diag-tok)", color: "#4f46e5", highlight: true },
+          "sta-tok-swiglu": { label: "Spacetime Token-Gate (sta-tok)", color: "#0d9488", highlight: true },
+          "std-swiglu": { label: "Standard GPT-2 Small (std)", color: "#64748b", highlight: false },
+        };
+
+        titleEl.textContent = "124M GPT-2 Small on Code + Math + Web Prose (2.5B Tokens · 3 Arms)";
+        subEl.textContent = "Validation Cross-Entropy Loss — LOWER is better (exact 124M iso-parameter runs, 12 layers, 144 heads)";
+
+        const lo = 2.065, hi = 2.092;
+        const padL = 192, padR = 76, padT = 20, padB = 36;
+        const plotW = W - padL - padR;
+        const rowH = (H - padT - padB) / Math.max(1, rows.length);
+
+        [2.065, 2.072, 2.079, 2.086, 2.092].forEach((val, t) => {
+          const x = padL + ((val - lo) / (hi - lo)) * plotW;
+          svg.appendChild(el("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e4e4e7", "stroke-dasharray": t ? "3 3" : "" }));
+          svg.appendChild(el("text", { x, y: H - 16, "text-anchor": "middle", fill: "#71717a", "font-size": 9.5, "font-family": "JetBrains Mono, monospace" }, val.toFixed(3)));
+        });
+        svg.appendChild(el("text", { x: padL + plotW / 2, y: H - 2, "text-anchor": "middle", fill: "#a1a1aa", "font-size": 9 },
+          "Zoomed scale (2.065–2.092 Loss) · Lower = Better"));
+
+        rows.forEach((r, i) => {
+          const m = P6_META[r.arm] || { label: r.arm, color: "#64748b", highlight: false };
+          const cy = padT + i * rowH + rowH / 2 - 4;
+          const bh = 28;
+          const bw = Math.max(10, ((r.valMix - lo) / (hi - lo)) * plotW);
+          svg.appendChild(el("text", {
+            x: padL - 10, y: cy + 4, "text-anchor": "end", fill: "#18181b",
+            "font-size": 11, "font-weight": m.highlight ? "700" : "500",
+          }, m.label));
+          const rect = el("rect", {
+            x: padL, y: cy - bh / 2, width: bw, height: bh, rx: 6,
+            fill: m.color, opacity: m.highlight ? 0.94 : 0.78,
+          });
+          rect.style.cursor = "pointer";
+          rect.addEventListener("mousemove", (e) =>
+            showTip(e, m.label, `Mix Loss: <strong>${r.valMix.toFixed(4)}</strong> (${r.valPpl.toFixed(2)} PPL)<br>Code: ${r.valCode.toFixed(4)} · Math: ${r.valMath.toFixed(4)} · Prose: ${r.valProse.toFixed(4)}<br>Ind Copy: <strong>${(r.inductionAcc * 100).toFixed(1)}%</strong> · Math Alg: <strong>${(r.mathAlgAcc * 100).toFixed(0)}%</strong> · HellaSwag: ${(r.hellaswagAcc * 100).toFixed(1)}%`)
+          );
+          rect.addEventListener("mouseleave", hideTip);
+          svg.appendChild(rect);
+          svg.appendChild(el("text", {
+            x: padL + bw + 7, y: cy + 4, fill: m.color,
+            "font-size": 11, "font-weight": "700", "font-family": "JetBrains Mono, monospace",
+          }, r.valMix.toFixed(4)));
+          svg.appendChild(el("text", {
+            x: padL, y: cy + bh / 2 + 13, fill: "#71717a",
+            "font-size": 9.2, "font-family": "JetBrains Mono, monospace",
+          }, `Code ${r.valCode.toFixed(4)} · Ind ${(r.inductionAcc * 100).toFixed(1)}% · Math Alg ${(r.mathAlgAcc * 100).toFixed(0)}%`));
+        });
+
+        notesEl.innerHTML = `
+          <div class="card-soft" style="margin-bottom:0.7rem;">
+            <span class="badge-inline badge-indigo">#1 Raw Loss · Both Gated Arms Beat GPT-2 Small</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              <strong>diag-tok</strong> (<code>2.0725</code>, 7.94 PPL) and <strong>sta-tok</strong> (<code>2.0764</code>, 7.98 PPL) both beat Standard GPT (<code>2.0863</code>, 8.05 PPL)—and growing 50M → 124M shrank the <code>sta-tok</code> vs <code>diag-tok</code> gap <strong>2.7× overall</strong> &amp; <strong>6.4× on Code</strong>!
+            </div>
+          </div>
+          <div class="card-soft" style="margin-bottom:0.7rem;">
+            <span class="badge-inline badge-teal">#1 Structure, Copying &amp; Order Sensitivity · Spacetime</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              <strong>sta-tok</strong> leads Induction Copy (<strong>96.4%</strong>), Math Algebra (<strong>80% / +2.02</strong> vs 73%), Non-Commutative Order margin (<strong>+0.70 nats</strong> ahead of <code>diag-tok</code>), and held-out Python algorithms PPL (<strong>1.85</strong> vs 1.92).
+            </div>
+          </div>
+          <div class="card-soft">
+            <span class="badge-inline badge-amber">Causal Proof · Freezing Token Gates Hurts Both</span>
+            <div style="font-size:0.88rem;color:var(--ink-2);">
+              Replacing dynamic <code>g(xₜ)</code> with static averages causally drops copying by <strong>−9.8%</strong> (<code>sta-tok</code>) and <strong>−8.1%</strong> (<code>diag-tok</code>)—proving per-token switching is genuinely doing the work.
+            </div>
+          </div>`;
+        return;
+      }
 
       if (view === "codemath50m" || view === "fineweb50m") {
         const p5 = (DATA.phases && DATA.phases.phase5) || {};
@@ -1531,6 +1720,7 @@
         const P5_META = {
           "diag-tok-swiglu": { label: "1D Token-Gate (diag-tok)", color: "#4f46e5", highlight: true },
           "diag-swiglu": { label: "1D Static Gate (diag)", color: "#6366f1", highlight: false },
+          "headsplit-tok-swiglu": { label: "Disjoint Head-Split (4+4)", color: "#059669", highlight: true },
           "sta-tok-swiglu": { label: "Spacetime Token-Gate (sta-tok)", color: "#0d9488", highlight: true },
           "sta-swiglu": { label: "Spacetime Cl(3,1) (sta)", color: "#14b8a6", highlight: true },
           "std-swiglu": { label: "Standard GPT Baseline", color: "#64748b", highlight: false },
@@ -1540,7 +1730,7 @@
         };
 
         titleEl.textContent = isCM
-          ? "50M GPT on Code + Math + Web Prose (500M Tokens · 7 Arms)"
+          ? `50M GPT on Code + Math + Web Prose (500M Tokens · ${rows.length} Arms)`
           : "50M GPT on FineWeb-Edu Web Textbooks (500M Tokens · 4 Arms)";
         subEl.textContent = "Validation Cross-Entropy Loss — LOWER is better (exact 51.5M iso-parameter runs on Colab L4)";
 
@@ -1595,9 +1785,9 @@
               </div>
             </div>
             <div class="card-soft">
-              <span class="badge-inline badge-amber">Key Negative Result · Shared-Q Interference</span>
+              <span class="badge-inline badge-amber">Gatekeeper Proof · Disjoint Head-Split (#8 → #3)</span>
               <div style="font-size:0.88rem;color:var(--ink-2);">
-                Sharing one Query between 1D Diag and Cl(3,1) (<code>hybrid</code>, <code>2.5125</code>) crushed <code>G0</code> in half and hurt both—proving hybrids must use <strong>disjoint heads</strong>.
+                Sharing one Query (<code>hybrid-tok</code>, <code>2.5136</code>, #8) crushed <code>G0</code> in half; splitting into 4 1D + 4 <code>Cl(3,1)</code> heads (<strong><code>headsplit-tok</code></strong>, <strong>2.4953</strong>) cured interference completely and jumped to <strong>#3</strong>!
               </div>
             </div>`
           : `<div class="card-soft" style="margin-bottom:0.7rem;">

@@ -26,7 +26,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from .m4_fused import m4_geo_gate, m4_hybrid_gate, m4_mul, m4_to_blades
+from .m4_fused import m4_geo_gate, m4_headsplit_gate, m4_hybrid_gate, m4_mul, m4_to_blades
 
 GPT_ARMS: dict[str, tuple[str, str]] = {
     "std-swiglu": ("std", "swiglu"),
@@ -38,6 +38,8 @@ GPT_ARMS: dict[str, tuple[str, str]] = {
     "sta-tok-full": ("geo-tok-gate", "geoglu"),
     "hybrid-swiglu": ("hybrid-gate", "swiglu"),
     "hybrid-tok-swiglu": ("hybrid-tok-gate", "swiglu"),
+    "headsplit-swiglu": ("headsplit-gate", "swiglu"),
+    "headsplit-tok-swiglu": ("headsplit-tok-gate", "swiglu"),
 }
 
 GPT_PRESETS: dict[str, dict[str, int]] = {
@@ -123,6 +125,9 @@ class CliffordGPTAttention(nn.Module):
         self.mode = cfg.attn_mode
         self.m4_backend = cfg.m4_backend
         self.eps = cfg.eps
+        if self.mode.startswith("headsplit") and self.n_heads % 2 != 0:
+            raise ValueError(f"headsplit attention requires even n_heads, got {self.n_heads}")
+        self.split_m = (self.n_heads // 2) * (head_dim // 16)
 
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
@@ -132,13 +137,13 @@ class CliffordGPTAttention(nn.Module):
 
         self.res_gate: nn.Parameter | None = None
         self.gate_proj: nn.Linear | None = None
-        if self.mode in ("diag-res-gate", "geo-gate"):
+        if self.mode in ("diag-res-gate", "geo-gate", "headsplit-gate"):
             # Zero-init -> sigmoid(0) = 0.5 exact balanced 50/50 variance-preserving blend.
             self.res_gate = nn.Parameter(torch.zeros(self.num_mvs))
         elif self.mode == "hybrid-gate":
             # Zero-init -> softmax(0, 0, 0) = (1/3, 1/3, 1/3) exact balanced Copy / Diag / Cl(3,1) blend.
             self.res_gate = nn.Parameter(torch.zeros(self.num_mvs, 3))
-        elif self.mode in ("diag-tok-gate", "geo-tok-gate"):
+        elif self.mode in ("diag-tok-gate", "geo-tok-gate", "headsplit-tok-gate"):
             # Zero-init weight & bias -> step-0 token gate is identically 0.5 everywhere.
             self.gate_proj = nn.Linear(cfg.d_model, self.num_mvs, bias=True)
             nn.init.zeros_(self.gate_proj.weight)
@@ -188,6 +193,17 @@ class CliffordGPTAttention(nn.Module):
             logits = self.gate_proj(x).view(x.shape[0], x.shape[1], self.num_mvs, 3)
             y = m4_hybrid_gate(q_mv, c_mv, logits, eps=self.eps, backend=self.m4_backend)
             return y, torch.softmax(logits.detach().float(), dim=-1)
+
+        if self.mode == "headsplit-gate":
+            assert self.res_gate is not None
+            y = m4_headsplit_gate(q_mv, c_mv, self.res_gate, self.split_m, eps=self.eps, backend=self.m4_backend)
+            return y, torch.sigmoid(self.res_gate.detach().float())
+
+        if self.mode == "headsplit-tok-gate":
+            assert self.gate_proj is not None
+            logits = self.gate_proj(x)  # (B, T, M)
+            y = m4_headsplit_gate(q_mv, c_mv, logits, self.split_m, eps=self.eps, backend=self.m4_backend)
+            return y, torch.sigmoid(logits.detach().float())
 
         raise ValueError(f"unknown attn_mode {self.mode!r}")
 
@@ -439,7 +455,7 @@ class CliffordGPT(nn.Module):
                 "per_head_simplex": per_head_triples,
             }
 
-        if self.cfg.attn_mode not in ("diag-res-gate", "geo-gate"):
+        if self.cfg.attn_mode not in ("diag-res-gate", "geo-gate", "headsplit-gate"):
             return None
         per_layer_means: list[float] = []
         per_head_matrix: list[list[float]] = []

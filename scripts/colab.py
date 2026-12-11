@@ -80,20 +80,69 @@ def make_code_bundle(dest: Path, root: Path = ROOT) -> Path:
     return dest
 
 
-def make_results_bundle(dest: Path, results_root: Path, subpaths: list[Path]) -> Path | None:
-    """Bundle existing local JSONL files so remote runs resume without repeating completed configs."""
+def make_results_bundle(
+    dest: Path, results_root: Path, subpaths: list[Path], include_checkpoints: bool = False
+) -> Path | None:
+    """Bundle existing local JSONL files (and optionally latest.pt checkpoints) so remote runs resume cleanly."""
     files: list[Path] = []
     for sub in subpaths:
         if sub.is_dir():
             files.extend(p for p in sub.rglob("*.jsonl") if p.is_file())
+            if include_checkpoints:
+                # Only upload latest.pt (skip best.pt to save ~300 MB; best.pt is already backed up locally).
+                files.extend(p for p in sub.rglob("latest.pt") if p.is_file())
         elif sub.is_file():
             files.append(sub)
     if not files:
         return None
-    with tarfile.open(dest, "w:gz") as tar:
+    # Uncompressed tar when bundling large .pt checkpoints (instant pack/unpack; floats don't compress).
+    mode = "w" if include_checkpoints else "w:gz"
+    with tarfile.open(dest, mode) as tar:
         for f in sorted(set(files)):
             tar.add(f, arcname=str(f.relative_to(results_root)))
     return dest
+
+
+def _upload_file_chunked(
+    colab_config: str | None,
+    session: str,
+    local_path: Path,
+    remote_path: str,
+    tmp_dir: Path,
+    chunk_mb: int = 20,
+    dry_run: bool = False,
+) -> int:
+    """Upload a file to Colab, automatically splitting >chunk_mb files into 20 MB parts to avoid proxy SSL EOF limits."""
+    chunk_bytes = chunk_mb * 1024 * 1024
+    size = local_path.stat().st_size if local_path.exists() else 0
+    if dry_run or size <= chunk_bytes:
+        _run_cmd(_colab_cmd(colab_config, "upload", "-s", session, str(local_path), remote_path), dry_run=dry_run)
+        return 0
+
+    n_parts = (size + chunk_bytes - 1) // chunk_bytes
+    print(f"Uploading {local_path.name} ({size / (1024 * 1024):.1f} MB) in {n_parts} x {chunk_mb} MB chunks...", flush=True)
+    with local_path.open("rb") as src:
+        for i in range(n_parts):
+            data = src.read(chunk_bytes)
+            part_local = tmp_dir / f"{local_path.name}.part{i:03d}"
+            part_local.write_bytes(data)
+            part_remote = f"{remote_path}.part{i:03d}"
+            last_exc: SystemExit | None = None
+            for attempt in range(1, 4):
+                try:
+                    _run_cmd(_colab_cmd(colab_config, "upload", "-s", session, str(part_local), part_remote))
+                    last_exc = None
+                    break
+                except SystemExit as exc:
+                    last_exc = exc
+                    print(f"  chunk {i + 1}/{n_parts} retry {attempt}/3...", flush=True)
+                    time.sleep(3)
+            part_local.unlink(missing_ok=True)
+            if last_exc is not None:
+                raise last_exc
+            if (i + 1) % 10 == 0 or (i + 1) == n_parts:
+                print(f"  uploaded {i + 1}/{n_parts} chunks", flush=True)
+    return n_parts
 
 
 def _run_cmd(
@@ -114,8 +163,8 @@ def _run_cmd(
         raise SystemExit(f"command exited with status {done.returncode}: {printable}")
 
 
-def remote_bootstrap_script(has_existing_results: bool) -> str:
-    """Python snippet executed on Colab to unpack the uploaded code (and optional resume logs)."""
+def remote_bootstrap_script(has_existing_results: bool, resume_parts: int = 0) -> str:
+    """Python snippet executed on Colab to unpack the uploaded code (and optional resume logs/checkpoints)."""
     return f"""
 import os, pathlib, shutil, tarfile, torch
 
@@ -125,14 +174,24 @@ for sub in ("src", "tests", "bench", "scripts"):
     target = root / sub
     if target.exists():
         shutil.rmtree(target)
-with tarfile.open("/content/gdnn_code.tar.gz", "r:gz") as tar:
+with tarfile.open("/content/gdnn_code.tar.gz", "r:*") as tar:
     tar.extractall(root, filter="data")
+
+if {resume_parts} > 0:
+    dst = pathlib.Path("/content/gdnn_resume.tar.gz")
+    with dst.open("wb") as out_f:
+        for i in range({resume_parts}):
+            part = pathlib.Path(f"/content/gdnn_resume.tar.gz.part{{i:03d}}")
+            with part.open("rb") as in_f:
+                shutil.copyfileobj(in_f, out_f, length=4 * 1024 * 1024)
+            part.unlink(missing_ok=True)
 
 if {has_existing_results!r} and pathlib.Path("/content/gdnn_resume.tar.gz").exists():
     res_dir = root / "results"
     res_dir.mkdir(parents=True, exist_ok=True)
-    with tarfile.open("/content/gdnn_resume.tar.gz", "r:gz") as tar:
+    with tarfile.open("/content/gdnn_resume.tar.gz", "r:*") as tar:
         tar.extractall(res_dir, filter="data")
+    pathlib.Path("/content/gdnn_resume.tar.gz").unlink(missing_ok=True)
 
 gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
 print(f"Colab ready: torch={{torch.__version__}} cuda={{torch.version.cuda}} device={{gpu}}", flush=True)
@@ -462,6 +521,8 @@ def build_remote_commands(args: argparse.Namespace) -> tuple[list[list[str]], li
             cmd += ["--context-len", str(args.context_len)]
         if args.max_shards is not None:
             cmd += ["--max-shards", str(args.max_shards)]
+        if getattr(args, "max_steps_this_run", None) is not None:
+            cmd += ["--max-steps-this-run", str(args.max_steps_this_run)]
         if not args.compile:
             cmd.append("--no-compile")
         if args.synthetic:
@@ -517,7 +578,12 @@ def run_on_colab(args: argparse.Namespace) -> None:
         print(f"Code bundle: {code_bundle.stat().st_size / 1024:.1f} KB", flush=True)
 
         resume_bundle = (
-            make_results_bundle(tmp_dir / "gdnn_resume.tar.gz", ROOT / "results", resume_paths)
+            make_results_bundle(
+                tmp_dir / "gdnn_resume.tar.gz",
+                ROOT / "results",
+                resume_paths,
+                include_checkpoints=bool(getattr(args, "upload_checkpoints", False)),
+            )
             if resume_paths and not args.no_resume
             else None
         )
@@ -551,16 +617,22 @@ def run_on_colab(args: argparse.Namespace) -> None:
                 _colab_cmd(colab_config, "upload", "-s", session, str(code_bundle), "/content/gdnn_code.tar.gz"),
                 dry_run=args.dry_run,
             )
+            resume_parts = 0
             if resume_bundle is not None:
-                _run_cmd(
-                    _colab_cmd(colab_config, "upload", "-s", session, str(resume_bundle), "/content/gdnn_resume.tar.gz"),
+                resume_parts = _upload_file_chunked(
+                    colab_config,
+                    session,
+                    resume_bundle,
+                    "/content/gdnn_resume.tar.gz",
+                    tmp_dir,
+                    chunk_mb=20,
                     dry_run=args.dry_run,
                 )
             t_exec = time.monotonic()
             try:
                 _run_cmd(
                     _colab_cmd(colab_config, "ssh", "-s", session, "--", "python3", "-"),
-                    stdin_text=remote_bootstrap_script(resume_bundle is not None)
+                    stdin_text=remote_bootstrap_script(resume_bundle is not None, resume_parts=resume_parts)
                     + "\n"
                     + remote_exec_commands_script(
                         commands,
@@ -578,7 +650,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
                 print(f"colab ssh failed immediately ({ssh_exc}); falling back to colab exec...", flush=True)
                 _run_cmd(
                     _colab_cmd(colab_config, "exec", "-s", session, "--timeout", str(args.exec_timeout)),
-                    stdin_text=remote_bootstrap_script(resume_bundle is not None)
+                    stdin_text=remote_bootstrap_script(resume_bundle is not None, resume_parts=resume_parts)
                     + "\n"
                     + remote_exec_commands_script(
                         commands,
@@ -610,7 +682,7 @@ def run_on_colab(args: argparse.Namespace) -> None:
                     if not args.dry_run and downloaded.exists():
                         out_dir = ROOT / "results"
                         out_dir.mkdir(parents=True, exist_ok=True)
-                        with tarfile.open(downloaded, "r:gz") as tar:
+                        with tarfile.open(downloaded, "r:*") as tar:
                             for member in tar.getmembers():
                                 # Avoid shards clobbering each other's top-level summary.md; rebuilt after merge.
                                 if getattr(args, "skip_summary_extract", False) and member.name == "fraction/summary.md":
@@ -776,6 +848,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_gpt.add_argument("--eval-every", type=int, default=250)
     p_gpt.add_argument("--log-every", type=int, default=50)
     p_gpt.add_argument("--save-every", type=int, default=500)
+    p_gpt.add_argument("--max-steps-this-run", type=int, default=None)
+    p_gpt.add_argument("--upload-checkpoints", action="store_true", help="Include local .pt checkpoints in resume upload")
     p_gpt.add_argument("--m4-backend", default="unrolled", choices=("unrolled", "bmm", "triton"))
     p_gpt.add_argument("--data-mode", default="fineweb", choices=("fineweb", "codemath"))
     p_gpt.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True)

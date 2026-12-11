@@ -11,6 +11,9 @@ RUNS_JSONL = ROOT / "results" / "phase5_fineweb_50m" / "runs.jsonl"
 CM_PROBES = ROOT / "results" / "phase5b_codemath_50m" / "probes" / "codemath_probes.json"
 CM_RUNS = ROOT / "results" / "phase5b_codemath_50m" / "runs.jsonl"
 CM_TOK_CKPT = ROOT / "results" / "phase5b_codemath_50m" / "models" / "50m_sta-tok-swiglu_s1" / "best.pt"
+P6_RUNS = ROOT / "results" / "phase6_codemath_124m" / "runs.jsonl"
+P6_PROBES = ROOT / "results" / "phase6_codemath_124m" / "probes" / "probes_124m.json"
+P6_DEEP = ROOT / "results" / "phase6_codemath_124m" / "deep_probes" / "deep_probes_124m.json"
 OUT_JS = ROOT / "explorer" / "data.js"
 
 
@@ -99,6 +102,32 @@ def main() -> None:
             "arms": cm_data,
             "runs": cm_runs,
             "tok_gate_strips": extract_token_gate_strips(),
+        }
+
+    # Attach Phase 6 (124M GPT-2 Small x 2.5B) training curves, 60-probe reasoning, 12L circuit & causal surgery
+    if P6_RUNS.exists() and P6_PROBES.exists():
+        p6_runs = {}
+        for line in P6_RUNS.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                p6_runs[r["arm"]] = r
+        p6_pr = json.loads(P6_PROBES.read_text())
+        p6_deep_raw = json.loads(P6_DEEP.read_text()) if P6_DEEP.exists() else {}
+        # Keep only compact structured views for Explorer (no bulky full-attention matrices)
+        p6_deep = {}
+        for arm, info in p6_deep_raw.items():
+            p6_deep[arm] = {
+                "baseline_ppls": info.get("baseline_ppls"),
+                "causal_surgery": info.get("causal_surgery"),
+                "top8_ind_heads": info.get("top8_ind_heads"),
+                "domain_traces": info.get("domain_traces"),
+                "corr_gate_induction": (info.get("circuit_atlas") or {}).get("corr_gate_induction"),
+            }
+        probes["phase6_124m"] = {
+            "runs": p6_runs,
+            "probes": p6_pr.get("arms", {}),
+            "linear_cka_L11": p6_pr.get("linear_cka_L11", {}),
+            "deep": p6_deep,
         }
 
     OUT_JS.parent.mkdir(parents=True, exist_ok=True)

@@ -25,12 +25,12 @@
         <a class="nav-link" href="#exp1">04 Exp 1</a>
         <a class="nav-link" href="#exp1b">05 Exp 1b</a>
         <a class="nav-link" href="#phases">06 Ph 1–4</a>
-        <a class="nav-link" href="#phase5">07 Ph 5</a>
+        <a class="nav-link" href="#phase5">07 Ph 5–6</a>
         <a class="nav-link" href="#synthesis">08 Synthesis</a>
       </nav>
 
       <div class="topbar-actions">
-        <a href="../explorer/index.html" class="btn btn-sm" title="Open standalone 50M Spacetime Explorer">Explorer ↗</a>
+        <a href="../explorer/index.html" class="btn btn-sm" title="Open standalone 50M & 124M Spacetime Explorer">Explorer ↗</a>
         <a href="intuitive/index.html" class="btn btn-sm" title="Open non-technical visual guide">Guide ↗</a>
         <button id="open-data-modal" class="btn btn-sm" title="Inspect ingested dataset or refresh from results/">
           <span class="status-dot"></span>
@@ -698,85 +698,90 @@
          SECTION 7: PHASE 5 — 50M REAL-WORLD GPT SCALE-UP (FINEWEB + CODE/MATH)
          ==================================================================== -->
     <section id="phase5" class="slide-section reveal">
-      <div class="section-eyebrow">07 · Phase 5 · Real-World 50M GPT Scale-Up (FineWeb-Edu + Code &amp; Math)</div>
-      <h2>Scaling to <em>51.5M Parameters</em>: Native M₄(ℝ) Fusion, Circuit Emergence &amp; Code/Math</h2>
+      <div class="section-eyebrow">07 · Phases 5 &amp; 6 · 50M &amp; 124M GPT-2 Small Scale-Up (FineWeb-Edu + Code &amp; Math)</div>
+      <h2>Scaling to <em>124M Parameters × 2.5B Tokens</em>: Native M₄(ℝ), 3-Stage Circuits &amp; Causal Surgery</h2>
       <p class="lead">
         Eliminating per-layer basis transforms via the exact orthonormal isomorphism <code>Cl(3,1) ≅ M₄(ℝ)</code>
         accelerated <code>Cl(3,1)</code> kernels <strong>4.80× (Triton)</strong> / <strong>4.31× (torch.compile)</strong>,
-        unlocking <strong>93%–96% of standard Llama/GPT throughput</strong> on Colab L4 and enabling controlled
-        <strong>51.5M-parameter × 500M-token</strong> experiments on <code>FineWeb-Edu</code> (Phase 5A) and
-        <code>30% FineWeb-Edu + 35% Python + 35% FineMath-4+</code> (Phase 5B/5C).
+        unlocking <strong>93%–96% of standard GPT throughput</strong> and enabling controlled
+        <strong>51.5M × 500M</strong> sweeps (12 runs across FineWeb-Edu &amp; Code+Math, including the Disjoint Head-Split Gatekeeper)
+        followed by a full <strong>124M GPT-2 Small × 2.5B-token</strong> scale-up (12 layers, 144 heads).
       </p>
 
       <div class="grid-2" style="margin-bottom:1.35rem;">
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 id="p5-chart-title">Phase 5: 50M GPT Benchmark Comparison</h3>
-              <p id="p5-chart-sub" class="card-subtitle">Exact iso-parameter 51.46M models trained for 500M tokens on Colab L4</p>
+              <h3 id="p5-chart-title">Phase 6: 124M GPT-2 Small × 2.5B Tokens (3 Arms)</h3>
+              <p id="p5-chart-sub" class="card-subtitle">Lower Val Mix Loss is better · 30% FineWeb-Edu + 35% Python + 35% FineMath-4+</p>
             </div>
             <div class="btn-group" id="p5-view-btns">
-              <button class="btn btn-sm active" data-p5-view="codemath">Code+Math (7 Arms)</button>
-              <button class="btn btn-sm" data-p5-view="fineweb">FineWeb-Edu (4 Arms)</button>
-              <button class="btn btn-sm" data-p5-view="kernel">M₄(ℝ) Kernel Speed</button>
+              <button class="btn btn-sm active" data-p5-view="scale124m">124M (3 Arms)</button>
+              <button class="btn btn-sm" data-p5-view="codemath">50M Code+Math (8)</button>
+              <button class="btn btn-sm" data-p5-view="fineweb">50M FineWeb (4)</button>
+              <button class="btn btn-sm" data-p5-view="kernel">M₄(ℝ) Speed</button>
             </div>
           </div>
           <div class="chart-box">
-            <svg id="phase5-bar-svg" viewBox="0 0 560 285" aria-label="Phase 5 50M GPT benchmark chart"></svg>
+            <svg id="phase5-bar-svg" viewBox="0 0 560 285" aria-label="Phases 5 and 6 GPT benchmark chart"></svg>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header">
             <div>
-              <h3>Spontaneous 10.6× Grade-0 Identity Surge (L0 → L7)</h3>
-              <p class="card-subtitle">Query energy in scalar identity blade G0 (isotropic random = 6.25%)</p>
+              <h3 id="p5-g0-title">124M 3-Stage Spacetime Circuit (L0 → L11)</h3>
+              <p id="p5-g0-sub" class="card-subtitle">Query G0 scalar identity % (bars, 13.1× random) &amp; dynamic gate g(xₜ) (line)</p>
+            </div>
+            <div class="btn-group" id="p5-circuit-btns">
+              <button class="btn btn-sm active" data-p5-circuit="124m">124M 3-Stage</button>
+              <button class="btn btn-sm" data-p5-circuit="50m">50M L0→L7</button>
             </div>
           </div>
           <div class="chart-box">
-            <svg id="phase5-g0-svg" viewBox="0 0 560 285" aria-label="Phase 5 Grade-0 identity surge across depth"></svg>
+            <svg id="phase5-g0-svg" viewBox="0 0 560 285" aria-label="124M 3-stage spacetime circuit and Grade-0 identity profile"></svg>
           </div>
         </div>
       </div>
 
       <div class="insight-grid">
         <div class="insight-box">
-          <div class="tag">Phase 5A · Circuit Emergence (r = −0.8896)</div>
-          <h4>Exact 5-for-5 Induction-Head Match &amp; Causal Proof</h4>
+          <div class="tag">Phase 6 · 124M × 2.5B Scaling Convergence</div>
+          <h4>Gap Shrinks 2.7× Overall &amp; 6.4× on Python Code</h4>
           <p>
-            Across all 64 heads of <code>sta-swiglu</code> on FineWeb-Edu, the <strong>5 lowest-gate heads</strong>
-            (<code>g<sub>h</sub> = 0.411–0.445</code>, L5–L7) are literally the <strong>exact top-5 induction heads</strong>
-            (<code>r = −0.8896</code>). <code>sta-swiglu</code> hits <strong>86.1%</strong> exact induction copying
-            (vs. <code>71.7%</code> <code>std-swiglu</code>), #1 multi-domain science prose PPL (<code>15.73</code>),
-            and #1 final-layer effective rank (<code>98.5</code>). Surgically forcing only those 5 heads to <code>g=1</code>
-            crashes copying to <code>56.2%</code>.
+            At 124M × 2.5B, both token-gated arms beat <code>std-swiglu</code> (<code>2.0863</code>):
+            <strong><code>diag-tok</code></strong> leads aggregate loss (<strong>2.0725</strong> / <code>7.94</code> PPL),
+            while <strong><code>sta-tok</code></strong> (<strong>2.0764</strong> / <code>7.98</code> PPL) cuts the
+            <code>sta-tok</code> vs. <code>diag-tok</code> gap <strong>2.7× overall</strong> (<code>0.0106 → 0.0039</code>)
+            and <strong>6.4× on Code</strong> (<code>0.0115 → 0.0018</code>)—taking #1 in Induction Copy (<strong>96.4%</strong>),
+            Math Algebra (<strong>80% / +2.02</strong>), Non-Comm Order margin (<strong>−0.06 vs −0.76, +0.70 nats</strong>),
+            and held-out Python algorithms PPL (<strong>1.85 vs 1.92</strong>).
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Phase 5B · Code + Math + Token-Gating</div>
-          <h4>Token-Conditioned Gates Lift Both Families</h4>
+          <div class="tag">Phase 6 · Causal Stage-Surgery (8 Interventions)</div>
+          <h4>Three Self-Organized Stages &amp; 8-Head Isolation</h4>
           <p>
-            Replacing static <code>g<sub>h</sub></code> with per-token <code>g<sub>h</sub>(x<sub>t</sub>)</code> improved
-            <strong>every domain</strong> for both families: <strong><code>diag-tok-swiglu</code></strong> set our best
-            overall loss (<strong>2.4890 Mix / 1.2201 Code / 2.4959 Math</strong> vs. <code>std</code> <code>2.5104</code>),
-            while <strong><code>sta-tok-swiglu</code></strong> (<code>2.4996</code>) ranked #1 in induction copy
-            (<strong>94.9%</strong>) and Python syntax margin (<strong>+3.17</strong>), dynamically switching Copy on
-            repeated variables and Compose on scope transitions—and shifting <code>G0</code> by domain
-            (<code>Code 0.28 &lt; Math 0.34 &lt; Prose 0.38</code>).
+            <code>sta-tok</code> self-organizes 12 layers into <strong>Stage 1 (L0–L4)</strong> near-identity Lie perturbations
+            (<code>L0 G0 = 81.6%</code>; disabling wrecks Code PPL <code>1.85 → 3,073</code>), <strong>Stage 2 (L5–L7)</strong>
+            Copy bottleneck (<code>g ≈ 0.42</code>; forcing <code>g=1</code> kills copying <code>94.9% → 0.0%</code>), and
+            <strong>Stage 3 (L8–L11)</strong> Clifford Compose surge (<code>g → 0.66</code>; disabling drops Math Alg
+            <code>80% → 60%</code> &amp; Non-Comm <code>−0.06 → −0.30</code>). Flipping just <strong>8/144 heads (5.6%)</strong>
+            to <code>g=1</code> zeroes copying while <em>boosting</em> Math Alg (<code>80% → 87%</code> / <code>73% → 93%</code>)!
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Phase 5C · Geometric Design Law</div>
-          <h4>Shared-Q Interference Explains Why Hybrids Must Split Heads</h4>
+          <div class="tag">Phase 5C Gatekeeper · Disjoint Head-Split Proof</div>
+          <h4>Splitting Heads Cures Shared-Q Interference Completely</h4>
           <p>
-            Combining Copy + 1D Diag + <code>Cl(3,1)</code> on the <em>same</em> query tensor (<code>hybrid-swiglu</code>
-            <code>2.5125</code>, <code>hybrid-tok-swiglu</code> <code>2.5136</code>) trailed both standalone arms.
-            Probes exposed the exact cause: <code>diag</code> pulls <code>Q</code> toward isotropic 16D masks
-            (<code>G0≈0.06</code>) while <code>Cl(3,1)</code> pulls <code>Q</code> toward near-identity Lie perturbations
-            (<code>G0≈0.58</code>)—crushing hybrid <code>G0</code> in half to <code>0.16–0.22</code>. Any hybrid must
-            assign 1D Diag and <code>Cl(3,1)</code> to <strong>disjoint heads</strong>.
+            Forcing 1D <code>diag</code> (<code>G0≈0.06</code>) and <code>Cl(3,1)</code> (<code>G0≈0.58</code>) onto one
+            shared Query (<code>hybrid-tok</code>, <code>2.5136</code>, #8) crushed <code>G0</code> in half to <code>0.16–0.22</code>.
+            Our 50M Gatekeeper (<strong><code>headsplit-tok-swiglu</code></strong>: 4 <code>diag-tok</code> + 4 <code>sta-tok</code>
+            disjoint heads) completely eliminated interference—<code>H0–H3</code> stayed flat (<code>0.07</code>) while
+            <code>H4–H7</code> recovered full domain-stratified <code>G0</code> (<code>Code 0.30 &lt; Math 0.36 &lt; Prose 0.41</code>),
+            jumping from #8 to <strong>#3 (2.4953)</strong>.
           </p>
         </div>
       </div>
@@ -789,43 +794,46 @@
       <div class="section-eyebrow">08 · Takeaways &amp; Complete Research Synthesis</div>
       <h2>Where Geometric Attention Wins—and <em>What Scales</em></h2>
       <p class="lead">
-        Across <strong>9,365+ total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
-        SCAN, 3.1M TinyStories LMs, and 51.5M GPT models on FineWeb-Edu + Python + FineMath-4+, an honest, crystal-clear scientific picture emerges.
+        Across <strong>9,369+ total training runs</strong> spanning 8 finite groups, 3D octahedral &amp; permutation Transformers,
+        SCAN, 3.1M TinyStories LMs, 51.5M GPT sweeps, and a full <strong>124M GPT-2 Small × 2.5B-token</strong> scale-up,
+        a sharp, causal scientific picture emerges.
       </p>
 
       <div class="insight-grid" style="margin-bottom:1.6rem;">
         <div class="insight-box">
           <div class="tag">Finding 01 · Universal Attention Upgrade</div>
-          <h4>Token-Gated Multiplicative Attention Beats Standard GPT Everywhere</h4>
+          <h4>Token-Gated Multiplicative Attention Scales Cleanly to 124M</h4>
           <p>
-            Adding variance-preserving Copy-vs-Compose query–context gating (<code>((1−g)C + g(Q̂∘C))/norm</code>)
-            delivers consistent, iso-parameter gains over standard MHA across <strong>every scale and domain</strong>:
+            Adding variance-preserving Copy-vs-Compose query–context gating (<code>((1−g(xₜ))C + g(xₜ)(Q̂∘C))/norm</code>)
+            beats standard MHA across <strong>every scale and domain</strong> at exact iso-parameter cost:
             <code>99.9%</code> on <code>S₅</code>/<code>Oₕ</code>, record <code>6.33</code> PPL on TinyStories,
-            <code>−0.030</code> nats on FineWeb-Edu 50M, and <code>−0.021</code> nats across Code+Math+Prose
-            (with <code>+14.4%</code> induction copying at 95–98% speed).
+            <code>−0.030</code> nats at 50M FineWeb, <code>−0.021</code> at 50M Code+Math, and
+            <code>−0.014</code> nats at <strong>124M × 2.5B</strong>—with freezing dynamic <code>g(xₜ)</code> causally costing
+            <code>−8% to −10%</code> copying.
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 02 · Non-Commutative Cl(3,1) vs. 1D Diag</div>
-          <h4>Clear Regime Split Between State Tracking and 50M Prose/Code</h4>
+          <div class="tag">Finding 02 · Convergence &amp; Reasoning Edge at 124M</div>
+          <h4>1D Diag Edges Raw Loss; Cl(3,1) Converges &amp; Leads Structure</h4>
           <p>
-            On pure non-abelian composition (<code>S₅</code> sequences, 2-token groups), associative <code>Cl(3,1)</code>
-            crushes 1D gating (<code>100.0%</code> vs. <code>94.5%</code>) and scrambled controls (<code>83.8%</code>).
-            At 50M autoregressive LM scale, <strong>1D <code>diag-tok-swiglu</code></strong> leads aggregate val loss by
-            <code>~0.006–0.010</code> nats (zero blade cross-talk), while <strong><code>sta-tok-swiglu</code></strong>
-            leads induction copy, Python syntax margin, effective rank, and self-organized <code>G0</code> interpretability.
+            Scaling 50M → 124M shrank the <code>sta-tok</code> vs. <code>diag-tok</code> aggregate loss gap
+            <strong>2.7× overall</strong> (<code>0.0039</code> nats) and <strong>6.4× on Python Code</strong>
+            (<code>0.0018</code> nats). At 124M, <code>diag-tok</code> holds the narrow raw-loss &amp; HellaSwag edge
+            (<code>2.0725</code>, <code>32.7%</code>), while <code>sta-tok</code> leads exact induction copying
+            (<code>96.4%</code>), Math Algebra (<code>80%</code>), Non-Comm Order margin (<code>+0.70 nats</code>),
+            and held-out Python algorithms PPL (<code>1.85</code>).
           </p>
         </div>
 
         <div class="insight-box">
-          <div class="tag">Finding 03 · Hardware &amp; Geometry Engineering</div>
-          <h4>Native M₄(ℝ) Fusion + Disjoint-Head Composition Rule</h4>
+          <div class="tag">Finding 03 · Mechanistic &amp; Architectural Laws</div>
+          <h4>3-Stage Spacetime Pipeline + Disjoint-Head Composition Rule</h4>
           <p>
-            Working directly in orthonormal <code>M₄(ℝ)</code> coordinates eliminates basis transforms (<strong>4.8× faster</strong>,
-            95% of baseline 50M speed) while retaining lossless blade recovery for probes. Shared-<code>Q</code> ablations
-            further proved a concrete design rule: <code>Cl(3,1)</code>'s near-identity <code>G0</code> geometry clashes with
-            1D diagonal masking if forced onto the same head.
+            Native <code>M₄(ℝ)</code> fusion delivers <strong>4.8× kernel speedup</strong> (~95% GPT speed) while exposing
+            exact Clifford blade geometry: a <strong>3-stage 12-layer circuit</strong> (L0–L4 identity → L5–L7 copy →
+            L8–L11 non-commutative composition) confirmed by 8 causal interventions, plus the <strong>Disjoint Head-Split</strong>
+            proof showing 1D and <code>Cl(3,1)</code> heads coexist cleanly once separated.
           </p>
         </div>
       </div>
@@ -836,23 +844,23 @@
           <div class="card-header">
             <div>
               <h3>Next Research Horizons</h3>
-              <p class="card-subtitle">High-leverage next experiments building directly on Phases 1–5</p>
+              <p class="card-subtitle">High-leverage follow-ups building directly on Phases 1–6</p>
             </div>
           </div>
           <div class="stack" style="gap:0.7rem;">
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>1. GPT-2 Small Scale-Up (124M × 2.5B+ Tokens):</strong>
-              Scale <code>std-swiglu</code>, <code>diag-tok-swiglu</code>, and <code>sta-tok-swiglu</code> to 12 layers /
-              <code>d=768</code> to cross the multi-step reasoning, HellaSwag, and variable-tracking emergence threshold.
+              <strong>1. 350M+ Scale-Up &amp; Disjoint Head-Split at Scale:</strong>
+              Test whether the 2.7×/6.4× <code>sta-tok</code> convergence crosses over at 350M (24 layers) and pair it
+              with <code>headsplit-tok-swiglu</code> (adaptive 1D + <code>Cl(3,1)</code> disjoint heads).
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>2. Disjoint Head-Split Hybrid:</strong>
-              Assign half of each layer's heads to <code>diag-tok</code> (axis-aligned gating) and half to
-              <code>sta-tok</code> (<code>Cl(3,1)</code> spacetime composition)—eliminating shared-<code>Q</code> interference.
+              <strong>2. Multi-Step Reasoning SFT (GSM8K / MBPP / ARC):</strong>
+              Fine-tune the trained 124M checkpoints on step-by-step code &amp; algebra traces to test whether
+              <code>sta-tok</code>'s Stage-3 Clifford composition &amp; +0.70-nat order-sensitivity margin amplify under CoT.
             </div>
             <div class="card-subtle" style="padding:0.8rem 1rem;">
-              <strong>3. Interactive 50M Spacetime Explorer:</strong>
-              Explore all 50M FineWeb-Edu and Code+Math checkpoints interactively (or run live custom prompts on M4 Max)
+              <strong>3. Interactive 50M &amp; 124M Spacetime Explorer:</strong>
+              Inspect live 50M prompts, all 8 Code+Math arms, and the full 124M 3-Stage Circuit &amp; Causal Surgery lab
               via <code>explorer/index.html</code> and <code>scripts/serve_50m_explorer.py</code>.
             </div>
           </div>
@@ -862,18 +870,18 @@
           <div class="card-header">
             <div>
               <h3>One-Command Live Presentation Updates</h3>
-              <p class="card-subtitle">Automatically ingests Exp 1, Exp 1b, and Phases 1–4 from <code>results/</code></p>
+              <p class="card-subtitle">Automatically ingests Exp 1, Exp 1b, and Phases 1–6 from <code>results/</code></p>
             </div>
           </div>
           <p style="font-size:0.88rem;">
-            Every chart, KPI, frontier plot, heatmap, spacetime comparison, and Phase 4 Attention/Head-Gate view on this page
+            Every chart, KPI, frontier plot, heatmap, spacetime comparison, and Phase 4–6 Attention/124M Circuit view on this page
             is rendered dynamically from <code>presentation/data.js</code>. Whenever new experiments finish:
           </p>
           <div class="math-block" style="color:var(--cyan);font-size:0.85rem;">
             python3 scripts/build_presentation.py
           </div>
           <p style="font-size:0.84rem;color:var(--muted);margin-bottom:0.9rem;">
-            Then reload this page in your browser—all Exp 1/1b sweeps and Phases 1–4 tables &amp; charts update automatically,
+            Then reload this page in your browser—all Exp 1/1b sweeps and Phases 1–6 tables &amp; charts update automatically,
             even from markdown reports alone when raw <code>.jsonl</code> logs are git-ignored.
           </p>
           <button class="btn btn-primary" onclick="document.getElementById('open-data-modal').click()">

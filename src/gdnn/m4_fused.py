@@ -415,6 +415,40 @@ def m4_hybrid_gate(
     return w_c * c_mv + w_d * diag + w_s * sta
 
 
+def m4_headsplit_gate(
+    q_mv: Tensor,
+    c_mv: Tensor,
+    gate_logits: Tensor,
+    split_m: int,
+    eps: float = 1e-6,
+    backend: str = "unrolled",
+) -> Tensor:
+    """Disjoint head-split Copy-vs-Compose blend: first ``split_m`` multivectors use 1D Hadamard
+    gating (``diag``) and the remaining ``M - split_m`` use exact ``Cl(3, 1)`` geometric product
+    in native ``M_4(R)`` space (``sta``).
+
+    Eliminates shared-``Q`` geometric interference between isotropic 1D coordinate gating
+    (``G0 ~ 0.06``) and near-identity Clifford composition (``G0 ~ 0.58``) while preserving
+    exact parameter parity with standalone ``diag-tok`` and ``sta-tok`` arms.
+    """
+    q_rms = (q_mv.float().pow(2).mean(dim=-1, keepdim=True) + eps).sqrt().to(q_mv.dtype)
+    q_hat = q_mv / q_rms
+
+    prod_d = q_hat[..., :split_m, :] * c_mv[..., :split_m, :]
+    prod_s = m4_mul(q_hat[..., split_m:, :], c_mv[..., split_m:, :], backend=backend)
+    prod = torch.cat((prod_d, prod_s), dim=-2)
+
+    g = torch.sigmoid(gate_logits.float())
+    if g.ndim == 1:
+        g = g[None, None, :, None]
+    elif g.ndim == 3:
+        g = g.unsqueeze(-1)
+    denom = ((1.0 - g).pow(2) + g.pow(2)).sqrt()
+    w_c = ((1.0 - g) / denom).to(c_mv.dtype)
+    w_p = (g / denom).to(c_mv.dtype)
+    return w_c * c_mv + w_p * prod
+
+
 class NativeM4Product(nn.Module):
     """Zero-basis-overhead ``Cl(3, 1)`` / ``Cl(2, 2)`` product operating in orthonormal ``M_4(R)``."""
 

@@ -593,6 +593,96 @@ def collect_phase5(results_dir: Path) -> dict[str, Any]:
     }
 
 
+def collect_phase6(results_dir: Path) -> dict[str, Any]:
+    """Collect Phase 6 (124M GPT-2 Small x 2.5B tokens) runs, probes, 12L circuit, and causal surgery."""
+    p6_dir = results_dir / "phase6_codemath_124m"
+    p6_runs = load_jsonl(p6_dir / "runs.jsonl")
+
+    pr_arms: dict[str, Any] = {}
+    pr_path = p6_dir / "probes" / "probes_124m.json"
+    if pr_path.exists():
+        pr_arms = (json.loads(pr_path.read_text(encoding="utf-8"))).get("arms") or {}
+
+    deep_arms: dict[str, Any] = {}
+    dp_path = p6_dir / "deep_probes" / "deep_probes_124m.json"
+    if dp_path.exists():
+        deep_arms = json.loads(dp_path.read_text(encoding="utf-8"))
+
+    arms_summary = []
+    for r in p6_runs:
+        arm = r["arm"]
+        dom = r.get("best_domain_val_loss") or {}
+        pr = pr_arms.get(arm) or {}
+        dp = deep_arms.get(arm) or {}
+        p60 = pr.get("probes") or {}
+        dg = pr.get("domain_geometry") or {}
+        traces = dp.get("domain_traces") or {}
+        base_ppls = dp.get("baseline_ppls") or {}
+        surgery_raw = dp.get("causal_surgery") or {}
+        surgery = {}
+        for k in ("baseline", "freeze_token_gates", "stage1_copy_L0_4", "stage2_compose_L5_7", "stage3_copy_L8_11", "top8_ind_compose"):
+            if k in surgery_raw:
+                sv = surgery_raw[k]
+                surgery[k] = {
+                    "codePpl": sv.get("ppls", {}).get("code"),
+                    "mathPpl": sv.get("ppls", {}).get("math"),
+                    "prosePpl": sv.get("ppls", {}).get("prose"),
+                    "indAcc": sv.get("induction_acc"),
+                    "mathAlgAcc": sv.get("math_alg", {}).get("acc"),
+                    "mathAlgMargin": sv.get("math_alg", {}).get("mean_margin"),
+                    "noncommAcc": sv.get("noncomm_order", {}).get("acc"),
+                    "noncommMargin": sv.get("noncomm_order", {}).get("mean_margin"),
+                }
+
+        math_tr = traces.get("math") or {}
+        code_tr = traces.get("code") or {}
+        prose_tr = traces.get("prose") or {}
+
+        arms_summary.append({
+            "arm": arm,
+            "params": r.get("params_total"),
+            "valMix": r.get("best_val_loss"),
+            "valPpl": r.get("best_val_ppl"),
+            "valCode": dom.get("code"),
+            "valMath": dom.get("math"),
+            "valProse": dom.get("prose"),
+            "tokS": r.get("tok_per_s"),
+            "hellaswagAcc": (pr.get("hellaswag_2k") or {}).get("acc_norm"),
+            "inductionAcc": (pr.get("induction_copy") or {}).get("acc"),
+            "corrGateInd": pr.get("corr_gate_induction"),
+            "rankL11": (pr.get("l11_rank") or {}).get("effective_rank"),
+            "probe60Acc": pr.get("probes_overall_acc"),
+            "pySyntaxMargin": (p60.get("python_syntax_logic") or {}).get("mean_margin"),
+            "pyVarAcc": (p60.get("python_var_tracking") or {}).get("acc"),
+            "pyVarMargin": (p60.get("python_var_tracking") or {}).get("mean_margin"),
+            "mathAlgAcc": (p60.get("math_arithmetic_algebra") or {}).get("acc"),
+            "mathAlgMargin": (p60.get("math_arithmetic_algebra") or {}).get("mean_margin"),
+            "noncommAcc": (p60.get("noncomm_order_reasoning") or {}).get("acc"),
+            "noncommMargin": (p60.get("noncomm_order_reasoning") or {}).get("mean_margin"),
+            "multihopAcc": (p60.get("multi_hop_entity_tracking") or {}).get("acc"),
+            "g0Code": (dg.get("code") or {}).get("mean_g0"),
+            "g0Math": (dg.get("math") or {}).get("mean_g0"),
+            "g0Prose": (dg.get("prose") or {}).get("mean_g0"),
+            "codePpl": base_ppls.get("code"),
+            "mathPpl": base_ppls.get("math"),
+            "prosePpl": base_ppls.get("prose"),
+            "g0ByLayerMath": [round(row[0], 4) for row in (math_tr.get("grades_by_layer") or [])],
+            "g0ByLayerCode": [round(row[0], 4) for row in (code_tr.get("grades_by_layer") or [])],
+            "g0ByLayerProse": [round(row[0], 4) for row in (prose_tr.get("grades_by_layer") or [])],
+            "gateByLayerMath": [round(v, 4) for v in (math_tr.get("layer_mean_gate") or [])],
+            "gateByLayerCode": [round(v, 4) for v in (code_tr.get("layer_mean_gate") or [])],
+            "gateByLayerProse": [round(v, 4) for v in (prose_tr.get("layer_mean_gate") or [])],
+            "causalSurgery": surgery,
+        })
+
+    return {
+        "runCounts": {
+            "phase6_codemath_124m": len(p6_runs),
+        },
+        "codemath124m": arms_summary,
+    }
+
+
 def collect_phases(results_dir: Path) -> dict[str, Any]:
     p1_oh = _parse_sample_eff_md(results_dir / "phase1_sweep" / "oh_pose" / "sample_eff_report.md")
     p1_s5 = _parse_sample_eff_md(results_dir / "phase1_sweep" / "s5_seq" / "sample_eff_report.md")
@@ -642,6 +732,7 @@ def collect_phases(results_dir: Path) -> dict[str, Any]:
             "seq": p4c_gates_seq,
         },
         "phase5": collect_phase5(results_dir),
+        "phase6": collect_phase6(results_dir),
     }
 
 
@@ -1008,7 +1099,7 @@ def collect_data(results_dir: Path) -> dict[str, Any]:
                     if task_dir.is_dir() and not task_dir.name.startswith("."):
                         if (task_dir / "final.jsonl").exists() or (task_dir / "report.md").exists():
                             fraction_tasks[task_dir.name] = build_fraction_entry(task_dir)
-            elif child.name.startswith(("phase1_", "phase2_", "phase3_", "phase4", "phase5")):
+            elif child.name.startswith(("phase1_", "phase2_", "phase3_", "phase4", "phase5", "phase6")):
                 continue
             else:
                 if (child / "final.jsonl").exists() or (child / "report.md").exists():
@@ -1082,14 +1173,15 @@ def collect_data(results_dir: Path) -> dict[str, Any]:
         total_runs += sum(f["runCounts"].values())
     total_runs += sum(phases["runCounts"].values())
     p5_runs = sum(phases.get("phase5", {}).get("runCounts", {}).values())
-    total_runs += p5_runs
+    p6_runs = sum(phases.get("phase6", {}).get("runCounts", {}).values())
+    total_runs += p5_runs + p6_runs
 
     return {
         "meta": {
             "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
             "git": git_info(),
             "totalRunsIngested": total_runs,
-            "phaseRunsIngested": sum(phases["runCounts"].values()) + p5_runs,
+            "phaseRunsIngested": sum(phases["runCounts"].values()) + p5_runs + p6_runs,
             "exp1Count": len(exp1),
             "fractionTaskCount": len(task_order),
             "armCount": len(arm_order),
@@ -1142,6 +1234,7 @@ def extract_intuitive_data(data: dict[str, Any]) -> dict[str, Any]:
             },
             "phase4c_gates": phases.get("phase4c_gates", {}),
             "phase5": phases.get("phase5", {}),
+            "phase6": phases.get("phase6", {}),
         },
     }
 

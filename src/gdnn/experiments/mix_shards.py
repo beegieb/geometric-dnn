@@ -153,12 +153,25 @@ def build_interleaved_shards(
 
     blocks = np.concatenate([_to_blocks(prose_tokens), _to_blocks(code_tokens), _to_blocks(math_tokens)], axis=0)
     perm = rng.permutation(blocks.shape[0])
-    flat = blocks[perm].reshape(-1)
-
+    total_tokens = int(blocks.shape[0]) * block_len
+    n_shards = max(1, math.ceil(total_tokens / shard_size))
     shard_paths: list[Path] = []
-    n_shards = max(1, math.ceil(flat.size / shard_size))
+    # Stream shuffled blocks per shard to avoid duplicating the full multi-GB corpus in RAM.
+    blk_cursor = 0
+    carry = np.empty(0, dtype=np.uint16)
     for i in range(n_shards):
-        sl = flat[i * shard_size : (i + 1) * shard_size]
+        chunks = [carry] if carry.size else []
+        got = int(carry.size)
+        if got < shard_size and blk_cursor < perm.size:
+            need_blks = math.ceil((shard_size - got) / block_len)
+            sel = perm[blk_cursor : blk_cursor + need_blks]
+            blk_cursor += sel.size
+            part = blocks[sel].reshape(-1)
+            chunks.append(part)
+            got += int(part.size)
+        buf = np.concatenate(chunks) if len(chunks) > 1 else (chunks[0] if chunks else np.empty(0, dtype=np.uint16))
+        sl = buf[:shard_size]
+        carry = buf[shard_size:]
         if sl.size < block_len * 2:
             continue
         p = write_bin_shard(out_dir / f"mix_train_{i + 1:06d}.bin", sl)

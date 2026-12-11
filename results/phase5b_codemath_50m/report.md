@@ -1,7 +1,7 @@
 # GPT Scale-Up Report (50M)
 
 - Dataset: 30% FineWeb-Edu + 35% CodeParrot Python + 35% FineMath-4+ (GPT-2 BPE, `vocab=50,304`, `ctx=1024`)
-- Total runs logged: `7`
+- Total runs logged: `8`
 
 ## Summary (mean ± std across seeds)
 | Arm | Params (Non-Emb) | Best Mix Loss | Val Prose | Val Code | Val Math | Steady Tok/s | Wall Time (s) |
@@ -13,6 +13,7 @@
 | `hybrid-swiglu` | 51,456,256 (25,700,608) | **2.5125** | 3.9899 | **1.2371** | **2.5214** | 64,066 | 8442.5 |
 | `hybrid-tok-swiglu` | 51,849,472 (26,093,824) | **2.5136** | 3.9914 | **1.2369** | **2.5236** | 64,018 | 8263.2 |
 | `diag-tok-swiglu` | 51,586,816 (25,831,168) | **2.4890** | 3.9615 | **1.2201** | **2.4959** | 67,577 | 7701.7 |
+| `headsplit-tok-swiglu` | 51,586,816 (25,831,168) | **2.4953** | 3.9677 | **1.2270** | **2.5016** | 69,301 | 7869.0 |
 
 ## Validation Loss vs. Tokens Seen
 | Arm | 39M | 79M | 157M | 236M | 275M | 354M | 433M | 500M |
@@ -24,6 +25,7 @@
 | `hybrid-swiglu` | 4.4455 | 3.4901 | 2.9334 | 2.7478 | 2.7022 | 2.6133 | 2.5352 | 2.5125 |
 | `hybrid-tok-swiglu` | 4.4601 | 3.6576 | 2.9454 | 2.7586 | 2.7106 | 2.6164 | 2.5377 | 2.5136 |
 | `diag-tok-swiglu` | 4.4311 | 3.5713 | 2.9114 | 2.7161 | 2.6742 | 2.5938 | 2.5125 | 2.4890 |
+| `headsplit-tok-swiglu` | 4.4037 | 3.5265 | 2.8826 | 2.6855 | 2.6432 | 2.5566 | 2.4786 | 2.4953 |
 
 ## Learned Attention Head Gates (`g_h` / 3-Way Simplex)
 | Arm (Seed) | Summary | Min | Max | Per-Layer Mean |

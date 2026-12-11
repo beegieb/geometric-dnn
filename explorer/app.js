@@ -49,6 +49,9 @@
     liveServer: false,
     cmDomain: "code",
     cmMetric: "mix",
+    p6Domain: "math",
+    p6SurgeryArm: "sta-tok-swiglu",
+    p6Stage: "stage3_L8_11_tok_gate",
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -977,6 +980,7 @@
   const CM_ARMS_ORDER = [
     "diag-tok-swiglu",
     "diag-swiglu",
+    "headsplit-tok-swiglu",
     "sta-tok-swiglu",
     "sta-swiglu",
     "std-swiglu",
@@ -986,6 +990,7 @@
   const CM_COLORS = {
     "diag-tok-swiglu": "#0c7475",
     "diag-swiglu": "#16a3a5",
+    "headsplit-tok-swiglu": "#10b981",
     "sta-tok-swiglu": "#c93b25",
     "sta-swiglu": "#e3644d",
     "std-swiglu": "#647082",
@@ -1059,8 +1064,8 @@
 
     // 3. Domain-Stratified G0 & Shared-Q Interference SVG
     const svg = $("#cm-g0-svg");
-    const W = 540, H = 265, pl = 44, pr = 18, pt = 22, pb = 62;
-    const gArms = ["sta-swiglu", "sta-tok-swiglu", "hybrid-swiglu", "hybrid-tok-swiglu", "diag-swiglu", "diag-tok-swiglu", "std-swiglu"];
+    const W = 540, H = 265, pl = 44, pr = 14, pt = 22, pb = 62;
+    const gArms = ["headsplit-tok-swiglu", "sta-swiglu", "sta-tok-swiglu", "hybrid-swiglu", "hybrid-tok-swiglu", "diag-tok-swiglu", "std-swiglu"].filter((a) => cm.arms[a]);
     const doms = [
       { k: "code", col: "#1d6fd8", lbl: "Code" },
       { k: "math", col: "#d4831a", lbl: "Math" },
@@ -1095,13 +1100,16 @@
         const bh = H - pb - y;
         s += `<rect x="${(gx + di * (bw + 2)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${d.col}" opacity="0.9"><title>${arm} (${d.lbl}): mean G0 = ${(v * 100).toFixed(1)}%</title></rect>`;
       });
-      const shortLbl = arm.replace("-swiglu", "");
-      s += `<text x="${(gx + bw * 1.5 + 2).toFixed(1)}" y="${H - pb + 16}" text-anchor="middle" font-size="10" font-weight="650" fill="#171a21">${shortLbl}</text>`;
+      const shortLbl = arm.replace("-swiglu", "").replace("headsplit-tok", "split(STA)");
+      s += `<text x="${(gx + bw * 1.5 + 2).toFixed(1)}" y="${H - pb + 16}" text-anchor="middle" font-size="9.5" font-weight="650" fill="#171a21">${shortLbl}</text>`;
     });
-    // Bracket highlighting shared-Q interference
-    const hx1 = pl + 2 * groupW + 4, hx2 = pl + 4 * groupW - 6;
-    s += `<line x1="${hx1}" y1="${H - 28}" x2="${hx2}" y2="${H - 28}" stroke="#dc5239" stroke-width="1.5"/>`;
-    s += `<text x="${(hx1 + hx2) / 2}" y="${H - 13}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc5239">Shared-Q Interference (G0 crushed 2×)</text>`;
+    // Bracket highlighting shared-Q interference (indices 3 & 4 when headsplit is index 0)
+    const hStart = gArms.indexOf("hybrid-swiglu");
+    if (hStart >= 0) {
+      const hx1 = pl + hStart * groupW + 4, hx2 = pl + (hStart + 2) * groupW - 6;
+      s += `<line x1="${hx1}" y1="${H - 28}" x2="${hx2}" y2="${H - 28}" stroke="#dc5239" stroke-width="1.5"/>`;
+      s += `<text x="${(hx1 + hx2) / 2}" y="${H - 13}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc5239">Shared-Q Interference (G0 crushed 2×)</text>`;
+    }
     svg.innerHTML = s;
 
     // 4. Full 7-Arm Table
@@ -1150,6 +1158,230 @@
     `;
   }
 
+  // ==================== TAB 7: 124M GPT-2 SMALL SCALE-UP ====================
+  function renderScale124m() {
+    const p6 = DATA.phase6_124m;
+    if (!p6 || !p6.deep) return;
+
+    // 1. 12-Layer 3-Stage Spacetime Circuit SVG (G0 bars + mean g(x_t) line + stage shading)
+    const svg = $("#p6-circuit-svg");
+    const tr = p6.deep["sta-tok-swiglu"].domain_traces[state.p6Domain];
+    const diagTr = p6.deep["diag-tok-swiglu"].domain_traces[state.p6Domain];
+    const W = 1040, H = 296, pl = 56, pr = 58, pt = 34, pb = 54;
+    const plotW = W - pl - pr, plotH = H - pt - pb;
+    const nL = 12;
+    const stepX = plotW / nL;
+    const xOf = (i) => pl + (i + 0.5) * stepX;
+    const syG0 = (v) => pt + (1 - v / 0.90) * plotH;
+    const syGate = (v) => pt + (1 - (v - 0.35) / 0.35) * plotH; // 0.35..0.70
+
+    let s = "";
+    // Stage background bands
+    const bands = [
+      { l0: 0, l1: 5, fill: "rgba(220,82,57,0.06)", lbl: "STAGE 1 (L0–L4): Near-Identity Lie Perturbations", col: "#b53f2a" },
+      { l0: 5, l1: 8, fill: "rgba(29,111,216,0.07)", lbl: "STAGE 2 (L5–L7): Copy Bottleneck", col: "#1d6fd8" },
+      { l0: 8, l1: 12, fill: "rgba(19,138,107,0.07)", lbl: "STAGE 3 (L8–L11): Clifford Compose Surge", col: "#0f7a5d" },
+    ];
+    bands.forEach((b) => {
+      const bx = pl + b.l0 * stepX, bw = (b.l1 - b.l0) * stepX;
+      s += `<rect x="${bx.toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${plotH}" fill="${b.fill}" rx="6"/>`;
+      s += `<text x="${(bx + bw / 2).toFixed(1)}" y="${pt - 10}" text-anchor="middle" font-size="11" font-weight="750" fill="${b.col}">${b.lbl}</text>`;
+    });
+
+    // Left axis (G0 %)
+    for (const v of [0, 0.2, 0.4, 0.6, 0.8]) {
+      const y = syG0(v);
+      s += `<line x1="${pl}" y1="${y}" x2="${W - pr}" y2="${y}" stroke="#e7e5de"/>`;
+      s += `<text x="${pl - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#b53f2a">${Math.round(v * 100)}%</text>`;
+    }
+    s += `<text x="14" y="${pt + plotH / 2}" transform="rotate(-90 14 ${pt + plotH / 2})" text-anchor="middle" font-size="11" font-weight="700" fill="#b53f2a">Query G0 Scalar %</text>`;
+
+    // Right axis (Gate g(x_t))
+    for (const g of [0.40, 0.50, 0.60, 0.70]) {
+      const y = syGate(g);
+      s += `<text x="${W - pr + 8}" y="${y + 4}" font-size="11" fill="#1d6fd8">${g.toFixed(2)}</text>`;
+    }
+    s += `<text x="${W - 14}" y="${pt + plotH / 2}" transform="rotate(90 ${W - 14} ${pt + plotH / 2})" text-anchor="middle" font-size="11" font-weight="700" fill="#1d6fd8">Mean Token Gate g(x)</text>`;
+
+    // G0 bars (sta-tok) & diag-tok flat reference line — G0% readouts live cleanly below L0..L11 axis so zero line overlap!
+    const g0Arr = tr.grades_by_layer.map((row) => row[0]);
+    const diagG0 = diagTr.grades_by_layer.map((row) => row[0]);
+    const gateArr = tr.layer_mean_gate;
+    s += `<text x="${pl - 8}" y="${H - 18}" text-anchor="end" font-size="10" font-weight="700" fill="#b53f2a">G0:</text>`;
+    g0Arr.forEach((v, i) => {
+      const cx = xOf(i), bw = 28;
+      const y = syG0(v), bh = pt + plotH - y;
+      s += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="5" fill="#dc5239" opacity="0.28"><title>L${i} sta-tok G0 = ${(v * 100).toFixed(1)}%</title></rect>`;
+      s += `<text x="${cx.toFixed(1)}" y="${H - 34}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#171a21">L${i}</text>`;
+      s += `<text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="10" font-weight="700" fill="#b53f2a">${Math.round(v * 100)}%</text>`;
+    });
+
+    // diag-tok flat G0 reference line
+    const diagPts = diagG0.map((v, i) => `${xOf(i).toFixed(1)},${syG0(v).toFixed(1)}`).join(" ");
+    s += `<polyline points="${diagPts}" fill="none" stroke="#0c7475" stroke-width="2" stroke-dasharray="5 4"/>`;
+    s += `<text x="${W - pr - 4}" y="${H - 3}" text-anchor="end" font-size="9.5" font-weight="700" fill="#0c7475">--- diag-tok G0 (~6% flat across L0–L11)</text>`;
+
+    // Token Gate g(x_t) polyline overlaid with crisp haloed value tags above each dot
+    const gatePts = gateArr.map((g, i) => `${xOf(i).toFixed(1)},${syGate(g).toFixed(1)}`).join(" ");
+    s += `<polyline points="${gatePts}" fill="none" stroke="#1d6fd8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    gateArr.forEach((g, i) => {
+      const cx = xOf(i), cy = syGate(g);
+      s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="#1d6fd8" stroke="#fff" stroke-width="1.5"><title>L${i} mean g(x_t) = ${g.toFixed(3)}</title></circle>`;
+      s += `<text x="${cx.toFixed(1)}" y="${(cy - 10).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="750" fill="#1d6fd8" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">${g.toFixed(2)}</text>`;
+    });
+    svg.innerHTML = s;
+
+    // 2. Causal Stage-Surgery Table
+    const cs = p6.deep[state.p6SurgeryArm].causal_surgery;
+    const labels = {
+      baseline: "Baseline (learned g(x))",
+      freeze_token_gates: "Freeze Token Gates (g → mean)",
+      stage1_copy_L0_4: "Stage 1 Copy (L0–L4 g=0)",
+      stage2_compose_L5_7: "Stage 2 Compose (L5–L7 g=1)",
+      stage3_copy_L8_11: "Stage 3 Copy (L8–L11 g=0)",
+      top8_ind_compose: "Top-8 Ind Heads Only (g=1)",
+      all_copy_g0: "All Copy (g=0)",
+      all_compose_g1: "All Compose (g=1)",
+    };
+    const fmtPpl = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}K` : v >= 100 ? v.toFixed(0) : v.toFixed(2));
+    $("#p6-surgery-table").innerHTML = `
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>Intervention (${state.p6SurgeryArm})</th>
+            <th>Code PPL</th>
+            <th>Math PPL</th>
+            <th>Ind Copy</th>
+            <th>Math Alg</th>
+            <th>Non-Comm</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${Object.keys(labels)
+            .map((k) => {
+              const r = cs[k];
+              const isBase = k === "baseline";
+              const isTop8 = k === "top8_ind_compose";
+              return `
+                <tr style="${isBase ? "background:rgba(15,139,141,0.06)" : isTop8 ? "background:rgba(220,82,57,0.06)" : ""}">
+                  <td><strong>${labels[k]}</strong></td>
+                  <td>${fmtPpl(r.ppls.code)}</td>
+                  <td>${fmtPpl(r.ppls.math)}</td>
+                  <td class="${r.ind_copy_acc >= 0.9 ? "best-cell" : ""}">${(r.ind_copy_acc * 100).toFixed(1)}%</td>
+                  <td>${(r.math_acc * 100).toFixed(0)}% (${r.math_margin >= 0 ? "+" : ""}${r.math_margin.toFixed(2)})</td>
+                  <td>${(r.noncomm_acc * 100).toFixed(0)}% (${r.noncomm_margin >= 0 ? "+" : ""}${r.noncomm_margin.toFixed(2)})</td>
+                </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+
+    // 3. 2.5B Learning Curves SVG
+    const cSvg = $("#p6-curve-svg");
+    const cW = 540, cH = 270, cpl = 48, cpr = 24, cpt = 24, cpb = 40;
+    const arms124 = [
+      { k: "std-swiglu", col: "#647082", lbl: "std-swiglu (2.0863)" },
+      { k: "sta-tok-swiglu", col: "#dc5239", lbl: "sta-tok (2.0764)" },
+      { k: "diag-tok-swiglu", col: "#0c7475", lbl: "diag-tok (2.0725)" },
+    ];
+    const minY = 2.02, maxY = 2.65;
+    const cxOf = (tok) => cpl + ((tok - 300e6) / (2500e6 - 300e6)) * (cW - cpl - cpr);
+    const cyOf = (v) => cpt + (1 - (Math.min(Math.max(v, minY), maxY) - minY) / (maxY - minY)) * (cH - cpt - cpb);
+
+    let csHtml = "";
+    for (const yv of [2.05, 2.20, 2.35, 2.50, 2.65]) {
+      const y = cyOf(yv);
+      csHtml += `<line x1="${cpl}" y1="${y}" x2="${cW - cpr}" y2="${y}" stroke="#eceae3"/>`;
+      csHtml += `<text x="${cpl - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#5a6270">${yv.toFixed(2)}</text>`;
+    }
+    for (const tv of [500e6, 1000e6, 1500e6, 2000e6, 2500e6]) {
+      const x = cxOf(tv);
+      csHtml += `<line x1="${x}" y1="${cpt}" x2="${x}" y2="${cH - cpb}" stroke="#f2f0ea"/>`;
+      csHtml += `<text x="${x}" y="${cH - 18}" text-anchor="middle" font-size="10.5" fill="#5a6270">${(tv / 1e9).toFixed(1)}B</text>`;
+    }
+    arms124.forEach((a, idx) => {
+      const curve = p6.runs[a.k].curve || {};
+      const pts = Object.entries(curve)
+        .map(([tk, v]) => [Number(tk), Number(v)])
+        .filter(([tk]) => tk >= 300e6)
+        .sort((x, y) => x[0] - y[0]);
+      const pstr = pts.map(([tk, v]) => `${cxOf(tk).toFixed(1)},${cyOf(v).toFixed(1)}`).join(" ");
+      csHtml += `<polyline points="${pstr}" fill="none" stroke="${a.col}" stroke-width="${a.k === "std-swiglu" ? 2 : 2.6}" stroke-dasharray="${a.k === "std-swiglu" ? "5 4" : ""}"/>`;
+      const lx = cW - 155, ly = cpt + 10 + idx * 17;
+      csHtml += `<line x1="${lx}" y1="${ly}" x2="${lx + 16}" y2="${ly}" stroke="${a.col}" stroke-width="2.5"/>`;
+      csHtml += `<text x="${lx + 22}" y="${ly + 4}" font-size="10.5" font-weight="650" fill="${a.col}">${a.lbl}</text>`;
+    });
+    cSvg.innerHTML = csHtml;
+
+    // 4. 124M Stage-by-Stage Token Gate Highlighter
+    const stageVals = tr[state.p6Stage];
+    const box = $("#p6-token-heatmap");
+    if (stageVals) {
+      const minG = Math.min(...stageVals), maxG = Math.max(...stageVals);
+      const meanG = stageVals.reduce((a, b) => a + b, 0) / stageVals.length;
+      box.innerHTML = tr.tokens
+        .map((tk, i) => {
+          const g = stageVals[i];
+          // Map relative to 0.35..0.70 so Stage 2 (blue) and Stage 3 (coral) visually pop!
+          const norm = Math.max(0, Math.min(1, (g - 0.38) / 0.30));
+          const rCol = Math.round(35 + norm * 192);
+          const gCol = Math.round(120 - Math.abs(norm - 0.5) * 40);
+          const bCol = Math.round(215 - norm * 165);
+          const bg = `rgba(${rCol},${gCol},${bCol},0.28)`;
+          const display = tk === "\n" ? "↵\n" : tk;
+          return `<span class="hm-tok" style="background:${bg};color:#171a21" title="Token ${i}: ${esc(JSON.stringify(tk))} | g(x_t) = ${g.toFixed(3)}">${esc(display)}</span>`;
+        })
+        .join("");
+      $("#p6-tok-stats").innerHTML =
+        `124M <code>sta-tok-swiglu</code> · Domain <strong>${state.p6Domain}</strong> · Stage range: <strong>${minG.toFixed(3)}</strong> → <strong>${maxG.toFixed(3)}</strong> (mean <strong>${meanG.toFixed(3)}</strong>).`;
+    }
+
+    // 5. Full 124M Scorecard Table
+    const order124 = ["diag-tok-swiglu", "sta-tok-swiglu", "std-swiglu"];
+    $("#p6-scorecard-table").innerHTML = `
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>Arm (124M × 2.5B)</th>
+            <th>Val Mix (PPL)</th>
+            <th>Prose</th>
+            <th>Code</th>
+            <th>Math</th>
+            <th>HellaSwag 2K</th>
+            <th>Ind Copy</th>
+            <th>60-Probe</th>
+            <th>Math Alg</th>
+            <th>Non-Comm Margin</th>
+            <th>Multi-Hop</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${order124
+            .map((arm) => {
+              const r = p6.runs[arm], pr = p6.probes[arm], p = pr.probes;
+              const dom = r.best_domain_val_loss;
+              return `
+                <tr>
+                  <td><span class="dot" style="background:${CM_COLORS[arm]};margin-right:7px"></span><strong>${arm}</strong></td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${r.best_val_loss.toFixed(4)} (${r.best_val_ppl.toFixed(2)})</td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${dom.prose.toFixed(4)}</td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${dom.code.toFixed(4)}</td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${dom.math.toFixed(4)}</td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${(pr.hellaswag_2k.acc_norm * 100).toFixed(1)}%</td>
+                  <td class="${arm === "sta-tok-swiglu" ? "best-cell" : ""}">${(pr.induction_copy.acc * 100).toFixed(1)}%</td>
+                  <td class="${arm !== "std-swiglu" ? "best-cell" : ""}">${(pr.probes_overall_acc * 100).toFixed(1)}%</td>
+                  <td class="${p.math_arithmetic_algebra.acc >= 0.8 ? "best-cell" : ""}">${(p.math_arithmetic_algebra.acc * 100).toFixed(0)}% (${p.math_arithmetic_algebra.mean_margin >= 0 ? "+" : ""}${p.math_arithmetic_algebra.mean_margin.toFixed(2)})</td>
+                  <td class="${arm === "sta-tok-swiglu" ? "best-cell" : ""}">${(p.noncomm_order_reasoning.acc * 100).toFixed(0)}% (${p.noncomm_order_reasoning.mean_margin >= 0 ? "+" : ""}${p.noncomm_order_reasoning.mean_margin.toFixed(2)})</td>
+                  <td class="${arm === "diag-tok-swiglu" ? "best-cell" : ""}">${(p.multi_hop_entity_tracking.acc * 100).toFixed(0)}%</td>
+                </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
   // ==================== INTERACTION WIRING ====================
   function renderActiveTab() {
     if (state.tab === "xray") renderXray();
@@ -1158,6 +1390,7 @@
     else if (state.tab === "universe") renderUniverse();
     else if (state.tab === "scorecard") renderScorecard();
     else if (state.tab === "codemath") renderCodeMath();
+    else if (state.tab === "scale124m") renderScale124m();
   }
 
   function wireEvents() {
@@ -1244,6 +1477,28 @@
         state.cmMetric = b.dataset.metric;
         $$("#cm-metric-toggle .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.metric === state.cmMetric));
         renderCodeMath();
+      })
+    );
+
+    $$("#p6-domain-toggle .seg-btn").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.p6Domain = b.dataset.dom;
+        $$("#p6-domain-toggle .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.dom === state.p6Domain));
+        renderScale124m();
+      })
+    );
+    $$("#p6-surgery-arm-toggle .seg-btn").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.p6SurgeryArm = b.dataset.arm;
+        $$("#p6-surgery-arm-toggle .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.arm === state.p6SurgeryArm));
+        renderScale124m();
+      })
+    );
+    $$("#p6-stage-toggle .seg-btn").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.p6Stage = b.dataset.stage;
+        $$("#p6-stage-toggle .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.stage === state.p6Stage));
+        renderScale124m();
       })
     );
 

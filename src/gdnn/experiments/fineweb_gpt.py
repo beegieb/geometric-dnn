@@ -390,6 +390,8 @@ def run_single_arm(
     tokens_seen = 0
     best_val_loss = float("inf")
     curve: dict[str, float] = {}
+    restored_best_dom: dict[str, float] = {}
+    restored_last_dom: dict[str, float] = {}
 
     if args.resume and latest_ckpt.exists():
         print(f"[{run_id}] Resuming from {latest_ckpt}", flush=True)
@@ -403,6 +405,10 @@ def run_single_arm(
         for row in _load_jsonl(steps_log):
             if "val_loss" in row:
                 curve[str(row["tokens_seen"])] = float(row["val_loss"])
+                if "domain_val_loss" in row:
+                    restored_last_dom = dict(row["domain_val_loss"])
+                    if abs(float(row["val_loss"]) - best_val_loss) <= 1e-4 or not restored_best_dom:
+                        restored_best_dom = dict(row["domain_val_loss"])
 
     autocast_dtype: torch.dtype | None = None
     use_scaler = False
@@ -421,9 +427,14 @@ def run_single_arm(
     if args.compile and device.type == "cuda":
         model = torch.compile(raw_model)
 
+    end_step = (
+        min(total_steps, start_step + args.max_steps_this_run)
+        if getattr(args, "max_steps_this_run", None)
+        else total_steps
+    )
     print(
         f"[{run_id}] params={total_params:,} (non_emb={non_emb_params:,}) "
-        f"steps={start_step}->{total_steps} ({args.total_tokens / 1e6:.1f}M toks) "
+        f"steps={start_step}->{end_step}/{total_steps} ({args.total_tokens / 1e6:.1f}M toks) "
         f"B={micro_batch}x{grad_accum}x{cfg.context_len}={args.tokens_per_step:,} tok/step "
         f"dtype={autocast_dtype} compile={args.compile and device.type == 'cuda'}",
         flush=True,
@@ -434,12 +445,12 @@ def run_single_arm(
     measured_time = 0.0
     last_val_loss = best_val_loss
     last_val_ppl = math.exp(min(best_val_loss, 20.0)) if math.isfinite(best_val_loss) else float("inf")
-    last_domain_losses: dict[str, float] = {}
-    best_domain_losses: dict[str, float] = {}
+    last_domain_losses: dict[str, float] = restored_last_dom
+    best_domain_losses: dict[str, float] = restored_best_dom
     domain_weights = {"prose": 0.30, "code": 0.35, "math": 0.35}
 
     model.train()
-    for step in range(start_step, total_steps):
+    for step in range(start_step, end_step):
         lr = cosine_lr(step, total_steps, args.warmup_steps, args.lr, args.min_lr)
         for pg in optimizer.param_groups:
             pg["lr"] = lr
@@ -486,7 +497,7 @@ def run_single_arm(
             measured_time += dt
         tok_s = args.tokens_per_step / max(dt, 1e-6)
 
-        is_eval = (step_num % args.eval_every == 0) or (step_num == total_steps)
+        is_eval = (step_num % args.eval_every == 0) or (step_num == end_step) or (step_num == total_steps)
         is_log = is_eval or (step_num % args.log_every == 0) or (step_num == 1)
 
         if is_eval:
@@ -569,7 +580,7 @@ def run_single_arm(
                 flush=True,
             )
 
-        if not args.no_save and ((step_num % args.save_every == 0) or (step_num == total_steps)):
+        if not args.no_save and ((step_num % args.save_every == 0) or (step_num == end_step) or (step_num == total_steps)):
             _save_checkpoint(
                 latest_ckpt,
                 raw_model,
@@ -584,6 +595,14 @@ def run_single_arm(
                 sync_dir=sync_dir,
                 sync_rel=f"models/{run_id}/latest.pt",
             )
+
+    if end_step < total_steps:
+        print(
+            f"[{run_id}] Chunk paused cleanly at step {end_step}/{total_steps} "
+            f"({tokens_seen / 1e6:.1f}M / {args.total_tokens / 1e6:.1f}M toks); saved {latest_ckpt}",
+            flush=True,
+        )
+        return None
 
     # Clean up bulky optimizer state once run completes cleanly (compact bf16 best.pt remains).
     if not args.keep_latest and latest_ckpt.exists() and best_ckpt.exists():
@@ -606,6 +625,7 @@ def run_single_arm(
         "best_domain_val_loss": best_domain_losses or None,
         "final_domain_val_loss": last_domain_losses or None,
         "data_mode": args.data_mode,
+        "val_tokens": val_batches * tokens_per_micro,
         "tok_per_s": round(steady_tok_s, 1),
         "wall_s": round(time.perf_counter() - t_run_start, 1),
         "m4_backend": args.m4_backend,
@@ -737,6 +757,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval-every", type=int, default=250)
     p.add_argument("--log-every", type=int, default=50)
     p.add_argument("--save-every", type=int, default=500)
+    p.add_argument(
+        "--max-steps-this-run",
+        type=int,
+        default=None,
+        help="Optional chunk cap: pause cleanly after this many steps (keeping latest.pt for resume)",
+    )
     p.add_argument("--m4-backend", choices=("unrolled", "bmm", "triton"), default="unrolled")
     p.add_argument("--compile", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
@@ -792,10 +818,11 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"[skip] {args.preset}_{arm}_s{seed} already completed ({args.total_tokens:,} tokens)", flush=True)
                 continue
             row = run_single_arm(arm, seed, args, train_paths, val_paths, device)
-            existing_rows.append(row)
-            done_keys.add(key)
-            report = write_report(out_dir, existing_rows, sync_dir=sync_dir)
-            print(f"Updated report -> {report}", flush=True)
+            if row is not None:
+                existing_rows.append(row)
+                done_keys.add(key)
+                report = write_report(out_dir, existing_rows, sync_dir=sync_dir)
+                print(f"Updated report -> {report}", flush=True)
 
 
 if __name__ == "__main__":
