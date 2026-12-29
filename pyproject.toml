@@ -1,12 +1,25 @@
 [project]
 name = "geometric-dnn"
-version = "0.1.0"
-description = "GPU-native geometric algebra kernels for testing GA-structured hidden representations"
+version = "0.2.0"
+description = "GPU-native Clifford and spacetime algebra Cl(p, q) kernels, attention mechanisms, and GPT-scale experiments"
 readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Miroslaw Horbal" }]
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "torch>=2.4",
+]
+
+[project.urls]
+Homepage = "https://beegieb.github.io/geometric-dnn/"
+Repository = "https://github.com/beegieb/geometric-dnn"
+
+[project.optional-dependencies]
+llm = [
+    "tiktoken>=0.7",
+    "datasets>=2.18",
+    "huggingface-hub>=0.23",
 ]
 
 [dependency-groups]

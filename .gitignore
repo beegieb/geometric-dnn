@@ -11,4 +11,6 @@ results/**/*.json
 results/**/*.html
 results/**/*.log
 .agents/memory/
+AGENTS.md
+.vscode/
 data/

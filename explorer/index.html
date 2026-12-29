@@ -31,7 +31,7 @@
             <span class="dot dot-full"></span>Full Spacetime <code>sta-full</code>
           </button>
         </div>
-        <div class="live-pill offline" id="live-status-pill" title="Run scripts/serve_50m_explorer.py to type custom prompts live on M4 Max">
+        <div class="live-pill offline" id="live-status-pill" title="Run scripts/serve_50m_explorer.py to type custom prompts live on a local GPU/MPS server">
           <span class="pulse"></span>
           <span id="live-status-text">Standalone 50M Data</span>
         </div>
@@ -72,7 +72,7 @@
         <p class="sentence-desc" id="sentence-desc"></p>
 
         <div class="custom-prompt-bar" id="custom-prompt-bar">
-          <input type="text" id="custom-prompt-input" placeholder="Type any custom sentence (connect live local M4 Max server to run real-time)..." />
+          <input type="text" id="custom-prompt-input" placeholder="Type any custom sentence (connect optional local server to run real-time)..." />
           <button class="btn-primary" id="run-custom-btn">Run Live</button>
           <span class="custom-hint" id="custom-hint">Live typing activates automatically with <code>uv run python scripts/serve_50m_explorer.py</code></span>
         </div>

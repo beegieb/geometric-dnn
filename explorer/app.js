@@ -222,7 +222,7 @@
 
     // Sentence description
     if (state.sentenceId === "__custom__") {
-      $("#sentence-desc").textContent = `Live M4 Max trace on your prompt: "${state.customText}"`;
+      $("#sentence-desc").textContent = `Live local trace on your prompt: "${state.customText}"`;
     } else {
       const meta = DATA.curated_sentences.find((s) => s.id === state.sentenceId);
       $("#sentence-desc").textContent = meta ? meta.description : "";

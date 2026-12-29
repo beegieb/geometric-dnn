@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>124M Live Trace &amp; Surgery Studio — geometric-dnn</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">Cl</span>
+        <div>
+          <span class="brand-title">124M Live Trace &amp; Surgery Studio</span>
+          <span class="brand-sub">std-swiglu · diag-tok-swiglu · sta-tok-swiglu (2.5B Tokens)</span>
+        </div>
+      </div>
+      <div class="status-row">
+        <span class="status-pill" id="server-status">
+          <span class="status-dot busy" id="status-dot"></span>
+          <span id="status-text">Connecting to 124M server…</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== 1. PROMPT, TRACE & SURGERY CONTROLS ==================== -->
+    <section class="card">
+      <div class="preset-strip" id="preset-strip"></div>
+
+      <div class="prompt-row">
+        <textarea id="prompt-input" class="prompt-input" placeholder="Enter any Python snippet, math equation, induction pattern, or prose prompt…"></textarea>
+        <button id="run-btn" class="btn-primary">
+          <span>Run 3-Way Trace</span>
+          <span class="btn-hint">⌘/Ctrl + Enter</span>
+        </button>
+      </div>
+
+      <div class="controls-bar">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Trace Mode</span>
+          <div class="seg" id="mode-seg">
+            <button class="seg-btn active" data-mode="free">Free-Run (3 Parallel)</button>
+            <button class="seg-btn" data-mode="lockstep">Lockstep Spine</button>
+          </div>
+          <select id="spine-select" class="ctrl-select" style="display:none;" title="Model generating the shared lockstep spine">
+            <option value="sta-tok-swiglu">Spine: sta-tok</option>
+            <option value="diag-tok-swiglu">Spine: diag-tok</option>
+            <option value="std-swiglu">Spine: std</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Tokens</span>
+          <div class="seg" id="len-seg">
+            <button class="seg-btn" data-len="16">16</button>
+            <button class="seg-btn active" data-len="32">32</button>
+            <button class="seg-btn" data-len="48">48</button>
+            <button class="seg-btn" data-len="64">64</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Decode</span>
+          <div class="seg" id="temp-seg">
+            <button class="seg-btn active" data-temp="0">Greedy</button>
+            <button class="seg-btn" data-temp="0.7">Sample T=0.7</button>
+          </div>
+          <input id="seed-input" class="ctrl-num" type="number" value="42" min="0" max="9999" title="Sampling seed" />
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Token Overlay</span>
+          <div class="seg" id="overlay-seg">
+            <button class="seg-btn active" data-overlay="confidence">Confidence</button>
+            <button class="seg-btn" data-overlay="s2">S2 Copy g(x)</button>
+            <button class="seg-btn" data-overlay="s3">S3 Compose g(x)</button>
+            <button class="seg-btn" data-overlay="g0">G0 Identity</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Causal Surgery Controls (Option D) -->
+      <div class="surgery-bar">
+        <span class="ctrl-lbl" style="color:var(--surg);">Causal Surgery</span>
+        <button class="pill-btn surg active" data-surg="none">Normal (Off)</button>
+        <button class="pill-btn surg" data-surg="top8_ind_compose" title="Flip only the 8 strongest induction heads (5.6% of 144 heads) to Compose g=1">Top-8 Ind Heads (g=1)</button>
+        <button class="pill-btn surg" data-surg="freeze_token_gates" title="Freeze dynamic g(x_t) to static head means">Freeze g(x)</button>
+        <button class="pill-btn surg" data-surg="stage1_copy" title="Force Stage 1 (L0–L4) to linear Copy g=0">S1 Copy (L0–4)</button>
+        <button class="pill-btn surg" data-surg="stage2_compose" title="Force Stage 2 (L5–L7) to Compose g=1">S2 Compose (L5–7)</button>
+        <button class="pill-btn surg" data-surg="stage3_copy" title="Force Stage 3 (L8–L11) to Copy g=0">S3 Copy (L8–11)</button>
+        <button class="pill-btn surg" data-surg="custom">Custom Stages</button>
+
+        <div class="ctrl-group" style="margin-left:auto;">
+          <select id="surg-target" class="ctrl-select" title="Which gated model(s) receive surgery">
+            <option value="both">Target: Both Gated</option>
+            <option value="sta-tok-swiglu">Target: sta-tok Only</option>
+            <option value="diag-tok-swiglu">Target: diag-tok Only</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:650;color:var(--surg);cursor:pointer;">
+            <input type="checkbox" id="compare-surg" checked />
+            Normal vs. Surgeried Diff
+          </label>
+        </div>
+
+        <div class="custom-stage-row" id="custom-stage-row" style="display:none;">
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">Stage 1 (L0–4)</span>
+            <select id="s1-op" class="ctrl-select">
+              <option value="auto">Auto g(x)</option>
+              <option value="copy">Force Copy (g=0)</option>
+              <option value="compose">Force Compose (g=1)</option>
+              <option value="freeze">Freeze Mean</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">Stage 2 (L5–7)</span>
+            <select id="s2-op" class="ctrl-select">
+              <option value="auto">Auto g(x)</option>
+              <option value="copy">Force Copy (g=0)</option>
+              <option value="compose">Force Compose (g=1)</option>
+              <option value="freeze">Freeze Mean</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">Stage 3 (L8–11)</span>
+            <select id="s3-op" class="ctrl-select">
+              <option value="auto">Auto g(x)</option>
+              <option value="copy">Force Copy (g=0)</option>
+              <option value="compose">Force Compose (g=1)</option>
+              <option value="freeze">Freeze Mean</option>
+            </select>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:650;color:var(--ink-2);cursor:pointer;">
+            <input type="checkbox" id="custom-top8" />
+            Also Flip Top-8 Ind Heads
+          </label>
+        </div>
+      </div>
+
+      <div id="fork-banner" class="fork-banner" style="display:none;">
+        <span id="fork-banner-text"></span>
+        <button id="fork-reset-btn" class="btn-ghost">← Reset to Original Prompt</button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. SHARED PROMPT DISAGREEMENT STRIP (LIGHT A) ==================== -->
+    <section class="card" id="prompt-disagree-card">
+      <div class="card-head" style="margin-bottom:7px;">
+        <div>
+          <h3 class="card-title">Prompt 3-Way Disagreement Strip <span style="font-weight:500;color:var(--muted);font-size:12px;">(click any token for 3-way Top-8 &amp; 12-Layer Logit Lens)</span></h3>
+          <p class="card-sub" id="disagree-summary">Amber intensity = 3-way next-token distribution distance (TV) between std, diag-tok, and sta-tok.</p>
+        </div>
+        <div class="legend-inline">
+          <span><span class="swatch" style="background:#f1efe9;border:1px solid #d5d0c3"></span>Models Agree</span>
+          <span><span class="swatch" style="background:rgba(217,79,52,0.34)"></span>High 3-Way Disagreement</span>
+        </div>
+      </div>
+      <div id="prompt-strip" class="token-flow"></div>
+    </section>
+
+    <!-- ==================== 3. 3-WAY GENERATION TRACES (OPTIONS B + D) ==================== -->
+    <section class="models-grid" id="models-grid"></section>
+
+    <!-- ==================== 4. LIVE 3-STAGE SPACETIME TELEMETRY OSCILLOSCOPE (OPTION C) ==================== -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Live 3-Stage Spacetime Telemetry Oscilloscope</h3>
+          <p class="card-sub" id="osc-sub">Per-token Stage 1 (L0–4), Stage 2 (L5–7 Copy), and Stage 3 (L8–11 Compose) gate traces + G0 scalar identity across the full trace. Click any step to inspect.</p>
+        </div>
+        <div class="ctrl-group">
+          <div class="seg" id="osc-arm-seg">
+            <button class="seg-btn active" data-osc-arm="sta-tok-swiglu">sta-tok-swiglu</button>
+            <button class="seg-btn" data-osc-arm="diag-tok-swiglu">diag-tok-swiglu</button>
+          </div>
+          <label id="osc-surg-wrap" style="display:none;align-items:center;gap:5px;font-size:11.5px;font-weight:650;color:var(--surg);cursor:pointer;">
+            <input type="checkbox" id="osc-show-surg" />
+            Show Surgeried Trace
+          </label>
+        </div>
+      </div>
+      <svg id="osc-svg" class="osc-svg" viewBox="0 0 1320 275"></svg>
+    </section>
+
+    <!-- ==================== 5. STEP MICROSCOPE DRAWER (LIGHT A + DEEP C + FORK B) ==================== -->
+    <section class="card" id="microscope-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title" id="micro-title">Step Microscope — Click any prompt or generated token above</h3>
+          <p class="card-sub" id="micro-sub">Inspect 3-way Top-8 next-token probabilities, 12-layer Logit Lens (L0 → L11), 144-head live gate matrix, and 5-grade Clifford spectrum — or click any alternative token to fork the rollout.</p>
+        </div>
+        <div class="ctrl-group">
+          <div class="seg" id="micro-arm-seg">
+            <button class="seg-btn" data-micro-arm="std-swiglu">std</button>
+            <button class="seg-btn" data-micro-arm="diag-tok-swiglu">diag-tok</button>
+            <button class="seg-btn active" data-micro-arm="sta-tok-swiglu">sta-tok</button>
+          </div>
+          <span class="status-pill" id="micro-latency" style="font-size:11px;">Ready</span>
+        </div>
+      </div>
+
+      <div class="microscope-grid">
+        <!-- Col 1: Top-8 Next-Token Probs + Click-to-Fork -->
+        <div class="sub-panel">
+          <h4 id="probs-heading">Next-Token Distribution &amp; Click-to-Fork</h4>
+          <p class="sub-note" id="probs-note">Click <code>Fork ✂</code> on any candidate to swap the token here and re-roll all 3 models.</p>
+          <div id="micro-probs"></div>
+        </div>
+
+        <!-- Col 2: 12-Layer Logit Lens -->
+        <div class="sub-panel">
+          <h4 id="lens-heading">12-Layer Logit Lens (L0 → L11)</h4>
+          <p class="sub-note" id="lens-note">Watch which layer commits to the final next token (RMSNorm + LM head at each layer).</p>
+          <div id="micro-lens"></div>
+        </div>
+
+        <!-- Col 3: 12x12 Head Gate Matrix + 5-Grade Clifford Spectrum -->
+        <div class="sub-panel">
+          <h4 id="geo-heading">144-Head Live Gates &amp; Cl(3,1) Grade Spectrum</h4>
+          <p class="sub-note" id="geo-note">Gold rings mark Top-8 Induction Heads; right bars show G0..G4 query energy per layer.</p>
+          <svg id="micro-geo-svg" viewBox="0 0 430 296" width="100%"></svg>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip"></div>
+  <script src="app.js"></script>
+</body>
+</html>
