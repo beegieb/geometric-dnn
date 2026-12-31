@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spacetime Clifford Algebra in Neural Networks — geometric-dnn</title>
-  <meta name="description" content="From finite-group grokking to 124M GPT-2 Small: an empirical and mechanistic study of Cl(p,q) spacetime representations, native M4(R) kernels, balanced-gated Clifford attention, and three-stage causal stage-surgery." />
+  <meta name="description" content="From finite-group grokking to 124M GPT-2 Small: a controlled empirical and mechanistic study of Cl(p,q) geometric products, native M4(R) kernels, balanced-gated Clifford attention, and causal gate interventions." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,8 +28,8 @@
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a class="nav-pill" href="#abstract">Abstract</a>
-        <a class="nav-pill" href="#sec-scale124m">124M Results</a>
-        <a class="nav-pill" href="#sec-surgery">Causal Surgery</a>
+        <a class="nav-pill" href="#sec-scale">50M &amp; 124M</a>
+        <a class="nav-pill" href="#sec-mechanistic">Interventions</a>
         <a class="nav-pill" href="https://github.com/beegieb/geometric-dnn" target="_blank" rel="noopener">GitHub ↗</a>
         <a class="nav-pill primary" href="explorer/index.html">Launch 50M / 124M Explorer →</a>
       </nav>
@@ -42,8 +42,8 @@
       <div class="kicker">Research Paper · Geometric Deep Learning &amp; Mechanistic Interpretability</div>
       <h1 class="paper-title">Spacetime Clifford Algebra in Neural Networks: From Finite-Group Grokking to 124M-Parameter Language Models</h1>
       <p class="paper-subtitle">
-        A controlled iso-parameter study across 9,369 runs—testing associative \(\mathrm{Cl}(p, q)\) geometric products,
-        zero-overhead native \(M_4(\mathbb{R})\) kernels, balanced sigmoid-gated Clifford attention, and causal stage-surgery
+        A controlled study across 9,369 training runs testing associative \(\mathrm{Cl}(p, q)\) geometric products,
+        native orthonormal \(M_4(\mathbb{R})\) kernels, balanced-gated Clifford attention, and causal gate interventions
         up to 124M GPT-2 Small trained on 2.5B tokens.
       </p>
 
@@ -53,8 +53,8 @@
           <span class="byline-val"><a href="https://github.com/beegieb" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none;">Miroslaw Horbal</a></span>
         </div>
         <div>
-          <span class="byline-label">Date</span>
-          <span class="byline-val">December 2026</span>
+          <span class="byline-label">Year</span>
+          <span class="byline-val">2026</span>
         </div>
         <div>
           <span class="byline-label">Experiments</span>
@@ -69,19 +69,19 @@
       <div class="hero-metrics">
         <div class="metric-card">
           <div class="metric-num sta">0.175–0.25</div>
-          <div class="metric-lbl"><code>gsquare</code> data threshold on all 5 \(d_{\max}\ge 3\) groups (<code>relu</code> fails 5/5)</div>
+          <div class="metric-lbl"><code>gsquare</code> data threshold on all 5 \(d_{\max}\ge 3\) groups (ReLU fails 5/5)</div>
         </div>
         <div class="metric-card">
-          <div class="metric-num sta">4.80× / 96%</div>
-          <div class="metric-lbl">Native \(M_4(\mathbb{R})\) speedup; 50M GPT reaches 93–96% of standard speed</div>
+          <div class="metric-num sta">4.80× / 93–96%</div>
+          <div class="metric-lbl">Native \(M_4(\mathbb{R})\) speedup; 50M L4 throughput (88.3% at 124M)</div>
         </div>
         <div class="metric-card">
-          <div class="metric-num diag">2.7× / 6.4×</div>
-          <div class="metric-lbl"><code>sta-tok</code> vs <code>diag-tok</code> gap shrinkage scaling 50M → 124M (overall / Code)</div>
+          <div class="metric-num diag">7.94 / 7.98 PPL</div>
+          <div class="metric-lbl">124M <code>diag-tok</code> &amp; <code>sta-tok</code> vs. <code>std</code> 8.05 PPL (2.5B tokens)</div>
         </div>
         <div class="metric-card">
           <div class="metric-num copy">81.6% G0</div>
-          <div class="metric-lbl">13.1× spontaneous Lie-identity surge in 124M L0; 8/144 heads control copying</div>
+          <div class="metric-lbl">L0 scalar-identity concentration (13.1× isotropic); 8/144 heads control copying</div>
         </div>
       </div>
     </div>
@@ -96,20 +96,19 @@
         <li><a href="#abstract" class="active">Abstract</a></li>
         <li><a href="#sec-intro">1. Introduction</a></li>
         <li><a href="#sec-math">2. Algebra &amp; Native \(M_4(\mathbb{R})\)</a></li>
-        <li><a href="#sec-groups">3. Finite Groups &amp; Irrep Cliff</a></li>
-        <li><a href="#sec-phase12">4. Multi-Head &amp; Reversion</a></li>
-        <li><a href="#sec-spacetime">5. Indefinite \(\mathrm{Cl}(p,q)\)</a></li>
-        <li><a href="#sec-attn">6. Balanced Gated Attention</a></li>
-        <li><a href="#sec-scale50m">7. 50M GPT &amp; Shared-\(Q\) Law</a></li>
-        <li><a href="#sec-scale124m">8. 124M GPT-2 Small (2.5B)</a></li>
-        <li><a href="#sec-surgery">8.3 Causal Stage-Surgery</a></li>
-        <li><a href="#sec-honest">9. Honest Assessment</a></li>
-        <li><a href="#sec-cite">10. Citation &amp; Artifacts</a></li>
+        <li><a href="#sec-groups">3. Finite-Group Grokking</a></li>
+        <li><a href="#sec-ffn">4. Multi-Head FFNs &amp; \(\mathrm{Cl}(p,q)\)</a></li>
+        <li><a href="#sec-attn">5. Balanced-Gated Attention</a></li>
+        <li><a href="#sec-scale">6. Scaling to 50M &amp; 124M</a></li>
+        <li><a href="#sec-mechanistic">7. Mechanisms &amp; Interventions</a></li>
+        <li><a href="#sec-related">8. Related Work</a></li>
+        <li><a href="#sec-discussion">9. Discussion &amp; Limitations</a></li>
+        <li><a href="#sec-cite">10. Artifacts &amp; References</a></li>
       </ul>
 
       <div class="toc-cta">
         <strong>Interactive Companion</strong>
-        Inspect live 50M/124M attention heads, Grade-0 trajectories, 3D concept space, and stage surgery.
+        Inspect 50M/124M attention heads, Grade-0 trajectories, 3D concept space, and gate interventions.
         <a href="explorer/index.html">Open Explorer →</a>
       </div>
     </aside>
@@ -120,94 +119,130 @@
       <div class="abstract-box" id="abstract">
         <h2>Abstract</h2>
         <p>
-          Standard neural networks treat hidden states as unstructured Euclidean vectors transformed by dense linear maps
-          and diagonal elementwise nonlinearities. We systematically test whether endowing hidden sub-vectors with the
-          associative, non-commutative product of a Clifford algebra \(\mathrm{Cl}(p, q)\) improves sample efficiency,
-          generalization, and mechanistic interpretability under <strong>strict iso-parameter budgets</strong>.
+          Most neural networks operate on unstructured Euclidean vectors using dense linear layers, elementwise
+          nonlinearities, and linear value aggregation in attention. Elementwise operations are fast and expressive,
+          but they act coordinate-by-coordinate and carry no built-in algebraic bias toward non-commutative composition.
+          We test whether interpreting hidden sub-vectors as multivectors in a real Clifford algebra \(\mathrm{Cl}(p, q)\)—whose
+          geometric product is bilinear, associative, non-commutative, and parameter-free—improves sample efficiency,
+          generalization, or internal interpretability once parameter budgets and generic bilinear mixing are carefully controlled.
         </p>
         <p>
-          Across <strong>9,369 controlled training runs</strong>—spanning eight finite groups, 3D rigid-motion (\(O_h\))
-          and permutation (\(S_5\)) transformers, compositional language (SCAN), 3.1M TinyStories LMs, 50M FineWeb-Edu and
-          Code+Math+Prose GPTs, and <strong>124M GPT-2 Small models trained on 2.5B tokens</strong>—we find:
-          (1) a sharp phase transition at irrep dimension \(d_{\max} \ge 3\) where associative Clifford products crush
-          diagonal and non-associative controls;
-          (2) indefinite spacetime signatures (\(\mathrm{Cl}(3,1) \cong M_4(\mathbb{R})\)) beat Euclidean \(\mathrm{Cl}(4,0)\)
-          by +13% on \(S_5\) sequences while running at 93%–96% of standard GPT throughput via an exact orthonormal \(M_4(\mathbb{R})\) kernel;
-          (3) a variance-preserving balanced sigmoid gate (\(g_h = \sigma(\gamma_h)\), init \(0.5\)) resolves the natural-language
-          copy-head conflict, setting an all-time TinyStories record (<code>6.33 ± 0.01</code> PPL); and
-          (4) at 124M × 2.5B tokens, both token-gated attention variants break sub-8.0 PPL ahead of standard GPT
-          (<code>diag-tok</code> <code>2.0725</code>, <code>sta-tok</code> <code>2.0764</code> vs. <code>std</code> <code>2.0863</code>),
-          with <code>sta-tok</code> closing its 50M gap by <strong>2.7× overall</strong> and <strong>6.4× on Python code</strong>
-          and self-organizing into a causally verified <strong>three-stage 12-layer spacetime circuit</strong>.
+          Across <strong>9,369 controlled training runs</strong> spanning eight finite groups, 3D rigid-motion (\(O_h\)) and
+          symmetric-group (\(S_5\)) sequence transformers, compositional language (SCAN), 3.1M TinyStories models, 50M
+          FineWeb-Edu and Code+Math+Prose GPTs, and <strong>124M GPT-2 Small models trained on 2.5B tokens</strong>, we observe
+          four main patterns:
+          (1) in single-layer group grokking, associative Clifford squaring separates cleanly from ReLU, diagonal squaring, and
+          non-associative random-sign controls whenever the largest irrep satisfies \(d_{\max} \ge 3\);
+          (2) on \(S_5\) sequences, indefinite 4D signatures (\(\mathrm{Cl}(3,1) \cong M_4(\mathbb{R})\)) beat Euclidean \(\mathrm{Cl}(4,0)\)
+          by +13 points, and native orthonormal \(M_4(\mathbb{R})\) training reaches 93%–96% of standard GPT speed at 50M (88.3% at 124M on L4);
+          (3) a balanced sigmoid gate initialized at 0.5 resolves copy-head interference in Clifford attention, keeping 0.999 accuracy on
+          group sequences while improving over standard attention on TinyStories and 50M–124M language models; and
+          (4) at 124M × 2.5B tokens, both token-gated models break below 8.0 PPL (<code>diag-tok</code> 2.0725 / 7.94 PPL,
+          <code>sta-tok</code> 2.0764 / 7.98 PPL vs. <code>std</code> 2.0863 / 8.05 PPL), with causal interventions on 98,304 locked validation
+          tokens showing a shared three-stage depth pipeline across both gated families alongside a strong \(\mathrm{Cl}(3,1)\)-specific
+          scalar-identity hierarchy (81.6% in L0).
         </p>
       </div>
 
       <!-- SECTION 1 -->
       <section id="sec-intro">
-        <h2><span class="sec-num">01</span>Introduction &amp; Controlled Methodology</h2>
+        <h2><span class="sec-num">01</span>Introduction</h2>
         <p>
-          Diagonal nonlinearities (<code>ReLU</code>, <code>GELU</code>, <code>SwiGLU</code>) and linear value averaging
-          dominate modern Transformers because they are hardware-friendly and universally expressive at sufficient width.
-          Yet diagonal elementwise operations are inherently commutative: they act coordinate-by-coordinate without any
-          built-in notion of non-commuting composition, orientation, or group multiplication.
+          Modern Transformers combine dense matrix projections with elementwise nonlinearities (<code>ReLU</code>,
+          <code>GELU</code>, <code>SwiGLU</code>) and linear weighted sums of attention values. That design maps cleanly
+          onto GPU matrix units and is universally expressive at sufficient width, but every nonlinear step is strictly
+          diagonal and commutative. Composing non-commuting transformations—rotations, permutations, or stateful symbolic
+          updates—must therefore be synthesized indirectly across layers rather than computed inside a single interaction.
         </p>
         <p>
-          Clifford (geometric) algebras \(\mathrm{Cl}(p, q)\) provide a parameter-free algebraic primitive: partitioning an
-          \(N\)-dimensional representation into \(H\) heads of dimension \(D = 2^{p+q}\) equips each head with an
-          <strong>associative, bilinear, non-commutative, grade-structured product</strong>. To ensure any observed benefit
-          comes from genuine algebraic structure—not extra parameters or generic quadratic cross-terms—every experiment in
-          this study obeys four strict invariants:
+          Clifford (geometric) algebras \(\mathrm{Cl}(p, q)\) offer a simple alternative primitive: partitioning a hidden
+          vector of width \(d_{\text{model}} = M \cdot 2^{p+q}\) into \(M\) multivectors equips each block with a bilinear,
+          associative, non-commutative, grade-structured product at zero extra parameters. Evaluating whether that algebraic
+          bias genuinely helps—rather than adding capacity or generic quadratic cross-terms—requires strict controls:
         </p>
         <ul>
-          <li><strong>Exact iso-parameter matching:</strong> Every arm matches total parameter counts down to the layer budget.</li>
-          <li><strong>Non-associative bilinear controls (<code>scrambled</code>):</strong> Every Clifford product is paired against a randomly orthogonalized, norm-preserving <em>non-associative</em> bilinear table of identical width \(D\).</li>
-          <li><strong>1D commutative multiplicative controls (<code>square</code>, <code>diag-gate</code>, <code>diag-tok</code>):</strong> Every geometric interaction is compared against a strictly commutative diagonal multiplicative counterpart.</li>
-          <li><strong>Validation-only selection &amp; seed independence:</strong> Early stopping (\(\ge 99\%\) validation accuracy held for 500 steps in group sweeps) never peeks at test metrics; every seed independently varies initialization, splits, and random control structures.</li>
+          <li><strong>Matched parameter budgets:</strong> Single-layer finite-group arms use zero block parameters; multi-head sweeps match layer budgets closely, and key language-model comparisons (<code>diag-swiglu</code> vs. <code>sta-swiglu</code>; <code>diag-tok-swiglu</code> vs. <code>sta-tok-swiglu</code> vs. <code>headsplit-tok-swiglu</code>) are exact iso-parameter. Where token-conditioned gating adds a small projection (+0.25% at 50M, +0.36% at 124M vs. <code>std-swiglu</code>), we report exact counts explicitly.</li>
+          <li><strong>Non-associative bilinear controls (<code>scrambled</code>):</strong> Every Clifford product is paired against a fixed random-sign (\(\pm 1\)) bilinear control of identical width and expected output variance, isolating associativity and grade structure from generic cross-coordinate mixing.</li>
+          <li><strong>Commutative 1D multiplicative controls:</strong> Every geometric interaction is paired against an elementwise Hadamard counterpart (<code>square</code>, <code>diag-gate</code>, <code>diag-res-gate</code>, <code>diag-tok-gate</code>).</li>
+          <li><strong>Validation-only selection &amp; seed independence:</strong> Hyperparameter sweeps and early stopping never touch test splits, and each seed varies initialization, splits, and random control tables independently.</li>
         </ul>
       </section>
 
       <!-- SECTION 2 -->
       <section id="sec-math">
-        <h2><span class="sec-num">02</span>Clifford Algebra &amp; Native Orthonormal \(M_4(\mathbb{R})\) Kernels</h2>
+        <h2><span class="sec-num">02</span>Mathematical Foundations &amp; Native \(M_4(\mathbb{R})\) Kernels</h2>
+        <h3>2.1 Clifford Algebras \(\mathrm{Cl}(p, q)\) and Sign Convention</h3>
         <p>
-          A real Clifford algebra \(\mathrm{Cl}(p, q)\) of dimension \(D = 2^n\) (\(n = p+q\)) is generated by orthogonal
-          basis vectors \(e_1, \dots, e_n\) satisfying \(e_i e_j + e_j e_i = 0\) (\(i \neq j\)), with \(p\) generators
-          squaring to \(+1\) and \(q\) generators squaring to \(-1\). Basis blades \(e_A\) are indexed by \(n\)-bit masks
-          with <strong>grade</strong> \(k = |A| \in \{0, \dots, n\}\): scalars (\(G_0\)), vectors (\(G_1\)), bivectors
-          (\(G_2\)), trivectors (\(G_3\)), up to the pseudoscalar (\(G_n\)). The <strong>reversion</strong>
-          \(\tilde{x}\) reverses basis vector order within each blade (multiplying grade \(k\) by \((-1)^{k(k-1)/2}\)),
-          enabling grade-preserving sandwich conjugation \(v \mapsto \hat{u} v \tilde{\hat{u}}\).
+          Throughout this paper and codebase (<code>src/gdnn/</code>), we follow the <strong>Geometric Algebra / Physics
+          convention</strong> (\(v^2 = +Q(v)\); Lounesto, 2001; Dorst et al., 2007; Ruhe et al., 2023), rather than the
+          opposing differential-geometry convention (\(v^2 = -Q(v)\); Lawson &amp; Michelsohn, 1989) which swaps \((p, q)\).
+          Specifically, the real Clifford algebra \(\mathrm{Cl}(p, q)\) of dimension \(D = 2^n\) (\(n = p + q\)) is generated
+          by \(n\) mutually anticommuting basis vectors \(e_1, \dots, e_n\) satisfying:
+        </p>
+        <div class="eq-block">
+          $$e_i e_j + e_j e_i = 0 \quad (i \neq j), \qquad e_i^2 = \begin{cases} +1 & 1 \le i \le p, \\ -1 & p < i \le p + q. \end{cases}$$
+        </div>
+        <p>
+          Ordered products of generators form \(2^n\) basis blades \(e_A\) indexed by \(n\)-bit masks with <strong>grade</strong>
+          \(k = |A| \in \{0, \dots, n\}\): scalars (\(G_0\)), vectors (\(G_1\)), bivectors (\(G_2\)), trivectors (\(G_3\)),
+          up to the pseudoscalar (\(G_n\)). For any distinct basis vectors \(i &lt; j\), the basis bivector \(e_{ij} := e_i e_j\)
+          satisfies:
+        </p>
+        <div class="eq-block">
+          $$e_{ij}^2 = e_i e_j e_i e_j = -e_i^2 e_j^2.$$
+        </div>
+        <p>
+          Thus in Euclidean \(\mathrm{Cl}(n, 0)\) (where every basis vector squares to \(+1\)), every basis bivector squares to
+          \(-1\) and generates compact rotations. In an indefinite signature (\(p, q &gt; 0\)), mixed timelike–spacelike planes
+          square to \(+1\) and generate non-compact hyperbolic boosts. The <strong>reversion</strong> anti-automorphism
+          \(\tilde{x}\) reverses generator order within each blade, multiplying grade \(k\) by \((-1)^{k(k-1)/2}\), and yields
+          the grade-preserving sandwich product \(v \mapsto \hat{u} v \tilde{\hat{u}}\).
+        </p>
+        <p>
+          To measure internal organization against isotropic Gaussian baselines (<code>src/gdnn/probes.py</code>), we track
+          the <strong>grade energy spectrum</strong> \(E_k(x) = \|\langle x \rangle_k\|_2^2 / \|x\|_2^2\) (for \(n=4\), isotropic
+          expected values are \([0.0625, 0.250, 0.375, 0.250, 0.0625]\)), the <strong>versor residual</strong>
+          \(\|x\tilde{x} - \langle x\tilde{x}\rangle_0\|_2 / \|x\tilde{x}\|_2\), and the <strong>live commutator ratio</strong>
+          (with \([u, v] = uv - vu\) and \(\{u, v\} = uv + vu\)):
+        </p>
+        <div class="eq-block">
+          $$\rho(u, v) = \frac{\|[u, v]\|_2}{\|[u, v]\|_2 + \|\{u, v\}\|_2} \in [0, 1],$$
+        </div>
+        <p>
+          whose Gaussian baselines are 0.431 in \(\mathrm{Cl}(3,0)\) and 0.485 in \(\mathrm{Cl}(3,1)\). We also logged a
+          frame-dependent coordinate-plane ratio comparing Euclidean energy on the three boost planes (\(e_{14}, e_{24}, e_{34}\))
+          against the three spatial planes (\(e_{12}, e_{13}, e_{23}\)); because general 4D bivectors are not simple, this metric
+          is not Lorentz-invariant, and in our 124M language model it stayed near the 0.50 random baseline across all layers.
         </p>
 
-        <h3>Zero-Overhead Native Orthonormal \(M_4(\mathbb{R})\) Representation</h3>
+        <h3>2.2 Native Orthonormal \(M_4(\mathbb{R})\) Execution</h3>
         <p>
-          Direct Cayley-table multiplication costs \(O(D^2)\). By Artin–Wedderburn classification, Minkowski spacetime
-          algebra satisfies \(\mathrm{Cl}(3, 1) \cong M_4(\mathbb{R})\) (and likewise \(\mathrm{Cl}(2, 2) \cong M_4(\mathbb{R})\)).
-          In Phases 3–4, <code>RealM4Kernel</code> mapped blades into \(4\times 4\) matrices and back each layer—already
-          \(2.5\times\) faster than \(\mathrm{Cl}(4, 0)\) and \(3.1\times\) faster than <code>scrambled[D=16]</code>, yet still
-          leaving basis-projection overhead.
-        </p>
-        <p>
-          In Phases 5–6 (<code>src/gdnn/m4_fused.py</code>), we construct an <strong>exact orthogonal isometry</strong>
-          \(\Psi: \mathbb{R}^{16} \to \mathbb{R}^{4\times 4}\) satisfying:
+          Under the \((+,-)\) convention, Artin–Wedderburn classification gives faithful matrix representations reducing
+          multiplication cost from \(O(D^2)\) to \(O(D^{1.5})\): \(\mathrm{Cl}(8,0) \cong M_{16}(\mathbb{R})\),
+          \(\mathrm{Cl}(3,0) \cong M_2(\mathbb{C})\), \(\mathrm{Cl}(3,1) \cong \mathrm{Cl}(2,2) \cong M_4(\mathbb{R})\), and
+          \(\mathrm{Cl}(1,3) \cong \mathrm{Cl}(4,0) \cong M_2(\mathbb{H})\). For 50M and 124M models
+          (<code>src/gdnn/m4_fused.py</code>), we rescale <code>RealM4Kernel</code>'s basis matrices by \(1/2\) to obtain an
+          <strong>exact orthogonal isometry</strong> \(\Psi: \mathbb{R}^{16} \to \mathbb{R}^{4\times 4}\):
         </p>
         <div class="eq-block">
           $$\langle \Psi(a), \Psi(b) \rangle_F = \langle a, b \rangle_{\mathbb{R}^{16}}, \qquad
           \Psi\!\left(\frac{a \star b}{\sqrt{16}}\right) = \tfrac{1}{2}\,\Psi(a)\,\Psi(b).$$
         </div>
         <p>
-          Because RMSNorm, QK-Norm, SDPA inner products, convex residual gating, initialization, and AdamW weight decay are
-          all invariant under orthogonal basis rotations, <strong>hidden states live natively in flattened orthonormal
-          \(M_4(\mathbb{R})\) coordinates throughout training</strong>. Each geometric product compiles into a single
-          64-FMA register kernel fused with RMSNorm and gating—with zero basis-projection overhead—while
-          <code>m4_to_blades</code> recovers exact bitmask \(\mathrm{Cl}(3,1)\) blades losslessly for probing.
+          Storing hidden activations natively in flattened orthonormal \(M_4(\mathbb{R})\) coordinates reduces each scaled
+          \(\mathrm{Cl}(3,1)\) product to a single unrolled 64-FMA \(4\times 4\) matrix multiply that TorchInductor or Triton
+          fuses into registers with zero basis-transform overhead, while <code>m4_to_blades</code> recovers exact bitmask
+          \(\mathrm{Cl}(3,1)\) blades losslessly for probing. Note that while the geometric product, dot products, Gaussian
+          initialization, and decoupled L2 decay are invariant under \(\Psi\), learned diagonal <code>RMSNorm</code> scales,
+          pairwise <code>RoPE</code> rotations, and adaptive <code>AdamW</code> moments are coordinate-basis-dependent and act
+          in \(M_4(\mathbb{R})\) coordinates during training.
         </p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Kernel / 50M Model Configuration (NVIDIA L4, <code>bf16</code>)</th>
+                <th>Kernel / Model Configuration (NVIDIA L4, <code>bf16</code>)</th>
                 <th class="num">Latency / Throughput</th>
                 <th class="num">Relative Speed</th>
               </tr>
@@ -248,23 +283,30 @@
                 <td class="num">68.4K tok/s</td>
                 <td class="num">84.8% (90.0% steady)</td>
               </tr>
+              <tr>
+                <td><code>CliffordGPT-124M</code> <code>sta-tok-swiglu</code> vs. <code>std-swiglu</code> (L4 steady)</td>
+                <td class="num">32.8K vs. 37.1K tok/s</td>
+                <td class="num">88.3%</td>
+              </tr>
             </tbody>
           </table>
-          <div class="table-caption">Table 1: Native orthonormal \(M_4(\mathbb{R})\) microbenchmarks and end-to-end 51.5M GPT throughput on NVIDIA L4.</div>
+          <div class="table-caption">Table 1: Native orthonormal \(M_4(\mathbb{R})\) kernel microbenchmarks and end-to-end training throughput on NVIDIA L4.</div>
         </div>
       </section>
 
       <!-- SECTION 3 -->
       <section id="sec-groups">
-        <h2><span class="sec-num">03</span>Finite-Group Grokking &amp; The Irrep Phase Transition</h2>
+        <h2><span class="sec-num">03</span>Single-Layer Finite-Group Grokking: The \(d_{\max} \ge 3\) Separation</h2>
         <p>
-          We first test a clean single-layer binary group composition task \((a, b) \mapsto a \cdot b\) across eight finite
+          We first isolate associativity in a single-layer binary group task \((a, b) \mapsto a \cdot b\) across eight finite
           groups of order \(|G| \in [110, 121]\), ordered by maximum irreducible representation dimension \(d_{\max}\).
           Two token embeddings in \(\mathbb{R}^{256}\) sum to \(h = e_a + e_b\) and pass through a <strong>zero-parameter</strong>
           hidden block: <code>relu</code>, diagonal <code>square</code> (\(h \odot h\)), associative geometric square
           <code>gsquare</code> (\(h \star h / 16\) in \(\mathrm{Cl}(8,0) \cong M_{16}(\mathbb{R})\)), or non-associative
-          <code>scrambled</code>. All arms share the exact symmetric \(4 \times 4\) learning-rate and weight-decay grid across
-          <strong>8,319 fraction-sweep runs</strong>.
+          <code>scrambled</code> (random \(\pm 1\) signs on the \(16^3\) matrix-product structure constants, variance-matched in
+          expectation; note <code>gsquare</code> uses an outer blade-to-matrix orthogonal transform while <code>scrambled</code>
+          acts directly in matrix coordinates). All arms share the same symmetric \(4 \times 4\) learning-rate and weight-decay
+          grid across 8,319 fraction-sweep runs.
         </p>
 
         <div class="figure-card">
@@ -273,10 +315,10 @@
           </div>
           <div class="figure-canvas" id="fig-irrep"></div>
           <div class="figure-caption">
-            <strong>Sharp phase transition at \(d_{\max} \ge 3\):</strong> On abelian and dihedral groups (\(d_{\max} \le 2\)),
-            diagonal <code>square</code> leads (<code>0.125–0.20</code>). Once \(d_{\max} \ge 3\), <code>relu</code> fails on all
-            five groups (<code>&gt;0.50</code>), <code>square</code> degrades sharply, and associative <code>gsquare</code> holds
-            <code>0.175–0.25</code>—consistently beating non-associative <code>scrambled</code> (<code>0.30–0.40</code>).
+            <strong>Clean separation at \(d_{\max} \ge 3\):</strong> On abelian and dihedral groups (\(d_{\max} \le 2\)),
+            diagonal <code>square</code> requires the fewest examples (0.125–0.20). Once \(d_{\max} \ge 3\), ReLU fails on all
+            five groups at the largest tested fractions (0.40 on \(S_5\), 0.50 elsewhere), <code>square</code> degrades sharply,
+            and associative <code>gsquare</code> holds 0.175–0.25—consistently outperforming non-associative <code>scrambled</code> (0.30–0.40).
           </div>
         </div>
 
@@ -319,7 +361,7 @@
                 <td class="ctr fail">&gt; 0.5</td>
               </tr>
               <tr class="row-highlight">
-                <td><strong><code>gsquare</code> Cl(8,0)</strong></td>
+                <td><strong><code>gsquare</code> \(\mathrm{Cl}(8,0)\)</strong></td>
                 <td class="ctr">0.2 (0.25)</td>
                 <td class="ctr">0.4 (0.4)*</td>
                 <td class="ctr">0.25 (–)*</td>
@@ -343,156 +385,216 @@
             </tbody>
           </table>
           <div class="table-caption">
-            Table 2: Smallest training fraction where most fresh seeds hold \(\ge 99\%\) test accuracy (all 7/7 seeds in brackets).
-            *Monotone threshold note: <code>z11xz11</code> <code>gsquare</code> hit 7/7 at <code>0.3, 0.25, 0.2</code> after a noisy
-            selection pick at <code>0.35</code>; <code>d60</code> <code>gsquare</code> went 7/7 at <code>0.4–0.3</code> and 6/7 at <code>0.25</code>.
+            Table 2: Smallest training fraction where most fresh seeds hold \(\ge 99\%\) test accuracy (all 7/7 seeds in brackets;
+            <code>&gt;</code> marks failure at the largest tested fraction: 0.4 on <code>s5</code>, 0.5 elsewhere).
+            *Monotone threshold note: <code>z11xz11</code> <code>gsquare</code> succeeded on 7/7 seeds at 0.3, 0.25, and 0.2 after
+            a noisy selection pick at 0.35; <code>d60</code> <code>gsquare</code> hit 7/7 at 0.4–0.3 and 6/7 at 0.25.
           </div>
         </div>
 
         <p>
-          In fixed-fraction mechanistic probes on \(S_5\), <code>gsquare</code> generalizes in <strong>median 200 steps</strong>
-          (vs. <code>550</code> for <code>scrambled</code>, <code>900</code> for <code>square</code>, and <code>never</code> for
-          <code>relu</code>), packing <strong>74%</strong> of its embedding energy into \(S_5\)'s faithful 4D standard (35%) and
-          5D (39%) irreps while reducing \(16 \times 16\) matrix effective rank from <code>7.8 → 5.5</code> and learning nearly
-          orthogonal representations to <code>scrambled</code> (<code>linear CKA = 0.04</code>).
+          In fixed-fraction probes on \(S_5\) (0.3 training fraction, 7 seeds), <code>gsquare</code> reaches held 99% test accuracy
+          in a median of 200 steps (compared to 550 for <code>scrambled</code>, 900 for <code>square</code>, and never for
+          <code>relu</code>), concentrating 74% of its embedding energy into \(S_5\)'s faithful 4D standard (35%) and 5D (39%)
+          irreps while reducing \(16 \times 16\) matrix effective rank from 7.8 to 5.5 and learning nearly orthogonal
+          representations to <code>scrambled</code> (linear CKA = 0.04).
         </p>
       </section>
 
       <!-- SECTION 4 -->
-      <section id="sec-phase12">
-        <h2><span class="sec-num">04</span>Multi-Head Clifford Transformers, Reversion &amp; Early Language</h2>
+      <section id="sec-ffn">
+        <h2><span class="sec-num">04</span>Multi-Head Clifford FFNs &amp; Indefinite Signatures</h2>
         <p>
-          Factoring hidden width into \(H\) multivector heads (\(d_{\text{model}} = H \cdot 2^{p+q}\)) lets us embed Clifford
-          algebra inside multi-layer Transformers. Across 306 runs on 3D octahedral rigid motions (<code>oh_pose</code>) and
-          <code>s5_seq</code>, 96 runs on Lake &amp; Baroni's SCAN, and 10 Colab L4 runs on 3.11M TinyStories Nano-LMs,
-          three structural principles emerged:
+          Factoring hidden width into \(H\) multivector heads (\(d_{\text{model}} = H \cdot 2^{p+q}\)) embeds Clifford products
+          inside multi-layer Transformers. Across 3D octahedral rigid motions (<code>oh_pose</code>), permutation sequences
+          (<code>s5_seq</code>), Lake &amp; Baroni's SCAN, and 3.11M TinyStories models, three lessons shaped the architecture:
         </p>
         <ul>
-          <li><strong>Place Clifford products in interactions, not left-only linear maps:</strong> Left-only <code>CliffordLinear</code> (<code>clifford-bladegelu</code>) underperformed both <code>dense-gelu</code> and <code>scrambled-bladegelu</code> across all \(n \in \{2,3,4\}\). By contrast, dense projections into headwise <strong><code>GeoGLU</code></strong> (\(u \star v\), zero elementwise activations!) beat <code>dense-swiglu</code> on <code>oh_pose</code> (<code>0.930 ± 0.022</code> vs. <code>0.868 ± 0.045</code> at \(N=3000\)), led <code>s5_seq</code> (<code>0.858</code>), and ranked <strong>#1 on 3.1M TinyStories</strong> (<code>6.39 ± 0.02</code> PPL at 483K tok/s vs. <code>dense-swiglu</code> <code>6.40 ± 0.08</code> and <code>dense-gelu</code> <code>6.44 ± 0.01</code>).</li>
-          <li><strong>Reversion breaks central pseudoscalar symmetry:</strong> Unconstrained \(\mathrm{Cl}(3,0)\) multiplication commutes with the central pseudoscalar phase \(a + bI\), so <code>GeoGLU</code> keeps isotropic grade energies <code>[0.125, 0.375, 0.375, 0.125]</code>. Introducing explicit reversion via <code>dense-sandwich</code> (\(\hat{u} v \tilde{\hat{u}}\)) broke that symmetry immediately—spontaneously collapsing \(v\)'s central <code>G0+G3</code> from <code>25% → 6–8%</code> on <code>oh_pose</code> (putting reflections into <strong>61.1% Grade-1 vectors</strong>, live commutator <code>0.479</code> vs. <code>0.431</code> random), and replicating the same central-grade collapse on English text (<code>14%</code> on SCAN; <code>15.7–16.7%</code> across Layers 1–5 of TinyStories).</li>
-          <li><strong>Clean 3D linguistic diagnostics:</strong> On SCAN <code>simple</code>, <code>dense-geoglu</code> organized English modifiers cleanly in 3D bivectors (<code>left ↔ right</code> <code>168.6°</code>, <code>twice ↔ thrice</code> <code>5.6°</code>, <code>and ↔ after</code> <code>141.0°</code>), while on <code>addprim_jump</code> it exiled <code>"jump"</code> into the opposite hemisphere (<code>123°–135°</code> from the <code>42°–56°</code> <code>walk/run/look</code> cone), visually diagnosing the compositional failure. On TinyStories, <code>dense-geoglu</code> formed sharper semantic analogies (<code>boy − girl ≈ he − she</code>: <code>+0.493</code> mean / <code>0.983</code> max head vs. <code>+0.113</code> in <code>scrambled</code>).</li>
+          <li><strong>Place Clifford products in bilinear interactions, not left-only linear maps:</strong> Left-multiplication <code>CliffordLinear</code> (<code>clifford-bladegelu</code>) lagged both <code>dense-gelu</code> and <code>scrambled-bladegelu</code> across \(n \in \{2,3,4\}\). Keeping dense projections and placing the product in an activation-free <code>GeoGLU</code> FFN (\(u \star v / \sqrt{D}\)) outperformed <code>dense-swiglu</code> on <code>oh_pose</code> at \(N=3000\) (0.930 ± 0.022 vs. 0.868 ± 0.045) and matched <code>dense-swiglu</code> on 3.1M TinyStories (6.39 ± 0.02 vs. 6.40 ± 0.08 PPL at 483K tok/s vs. 142K tok/s for <code>scrambled-geoglu</code>). However, <code>scrambled-geoglu</code> matched or exceeded <code>dense-geoglu</code> on <code>oh_pose</code> at \(N=2000\) (0.788 vs. 0.737) and \(N=3000\) (0.941 vs. 0.930).</li>
+          <li><strong>Reversion breaks central pseudoscalar symmetry:</strong> Because \(\mathrm{Cl}(3,0)\) multiplication commutes with the central pseudoscalar phase \(a + bI\), unconstrained <code>GeoGLU</code> stays near isotropic grade energies \([0.125, 0.375, 0.375, 0.125]\). Adding explicit reversion via <code>dense-sandwich</code> (\(\hat{u} v \tilde{\hat{u}}\)) broke that invariance: on <code>oh_pose</code>, stream <code>v</code>'s central <code>G0+G3</code> energy dropped from 25% to 12.5% in L0 and 11.5% in L1 (with token-averaged <code>v_by_token</code> down to 5.8%–8.0% and reflections at 61.1% Grade-1 vectors in L0) and L1 commutator ratio rose to 0.479 (vs. 0.431 random), though the effect weakened in L2 and <code>dense-sandwich</code> underperformed on non-3D <code>s5_seq</code> (0.582) and TinyStories (6.65 PPL).</li>
+          <li><strong>Compositional language (SCAN):</strong> On SCAN <code>simple</code> (\(N=2000\)), <code>dense-gelu</code> (0.950), <code>dense-swiglu</code> (0.949), <code>dense-geoglu</code> (0.940), and <code>scrambled-geoglu</code> (0.934) all reached ~99.5% token accuracy, and every arm failed zero-shot compositional generalization on <code>addprim_jump</code> (~0% exact sequence match).</li>
         </ul>
+
+        <h3>4.2 Indefinite Spacetime Signatures \(\mathrm{Cl}(p, q)\)</h3>
+        <p>
+          Comparing all four 4D signatures (\(D = 16\)) on <code>s5_seq</code> and <code>oh_pose</code> (\(N = 2500\), 3 seeds)
+          showed a clear signature effect on permutation sequences alongside an important caveat on 3D pose tracking:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Architecture &amp; Signature</th>
+                <th>Matrix Algebra</th>
+                <th class="num">Params</th>
+                <th class="num"><code>s5_seq</code> Final</th>
+                <th class="num"><code>oh_pose</code> Final</th>
+                <th class="num">Time (s)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>dense-swiglu</code></td>
+                <td>Diagonal (1D)</td>
+                <td class="num">157,556</td>
+                <td class="num">0.820 ± 0.074</td>
+                <td class="num">0.873 ± 0.103</td>
+                <td class="num">6.6</td>
+              </tr>
+              <tr>
+                <td><code>geoglu[Cl(3,0)]</code></td>
+                <td>\(M_2(\mathbb{C})\) (8D)</td>
+                <td class="num">156,392</td>
+                <td class="num">0.878 ± 0.100</td>
+                <td class="num">0.891 ± 0.097</td>
+                <td class="num">9.3</td>
+              </tr>
+              <tr>
+                <td><code>geoglu[Cl(4,0)]</code></td>
+                <td>\(M_2(\mathbb{H})\) (16D, Euclidean)</td>
+                <td class="num">161,048</td>
+                <td class="num">0.837 ± 0.096</td>
+                <td class="num">0.818 ± 0.088</td>
+                <td class="num">7.9</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong><code>geoglu[Cl(3,1)]</code></strong></td>
+                <td><strong>\(M_4(\mathbb{R})\) (16D, Minkowski)</strong></td>
+                <td class="num">161,048</td>
+                <td class="num win">0.967 ± 0.037</td>
+                <td class="num">0.853 ± 0.057</td>
+                <td class="num">8.6</td>
+              </tr>
+              <tr>
+                <td><code>geoglu[Cl(1,3)]</code></td>
+                <td>\(M_2(\mathbb{H})\) (16D, STA)</td>
+                <td class="num">161,048</td>
+                <td class="num">0.934 ± 0.021</td>
+                <td class="num">0.898 ± 0.032</td>
+                <td class="num">8.0</td>
+              </tr>
+              <tr>
+                <td><code>geoglu[Cl(2,2)]</code></td>
+                <td>\(M_4(\mathbb{R})\) (16D, Neutral)</td>
+                <td class="num">161,048</td>
+                <td class="num">0.933 ± 0.031</td>
+                <td class="num">0.899 ± 0.087</td>
+                <td class="num">8.4</td>
+              </tr>
+              <tr>
+                <td><code>scrambled[D=16]</code></td>
+                <td>Non-associative (16D)</td>
+                <td class="num">161,048</td>
+                <td class="num">0.711 ± 0.126</td>
+                <td class="num win-diag">0.918 ± 0.102</td>
+                <td class="num">8.3</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="table-caption">Table 3: Comparison of 4D Clifford FFN signatures on <code>s5_seq</code> and <code>oh_pose</code> (\(N=2500\), 3 seeds).</div>
+        </div>
+
+        <p>
+          On <code>s5_seq</code>, all three indefinite 4D signatures outperform Euclidean \(\mathrm{Cl}(4,0)\) (0.837) and
+          <code>scrambled[D=16]</code> (0.711), with \(\mathrm{Cl}(3,1)\) reaching 0.967 ± 0.037. Notably, \(\mathrm{Cl}(1,3)\)
+          outperforms \(\mathrm{Cl}(4,0)\) on both tasks even though both are abstractly isomorphic to \(M_2(\mathbb{H})\),
+          pointing to the indefinite coordinate basis—and for \(\mathrm{Cl}(3,1)\), the real \(M_4(\mathbb{R})\) representation
+          matching \(S_5\)'s 4D real irrep—rather than head width alone. On <code>oh_pose</code>, however,
+          <code>scrambled[D=16]</code> (0.918 ± 0.102) matches or exceeds every Clifford FFN signature, and on FFN-only 3.1M
+          TinyStories <code>scrambled[D=16]</code> edged out Clifford FFNs in final PPL (6.36 vs. 6.39–6.42, though at
+          3.1×–4.8× slower throughput). That motivated moving the geometric product into attention.
+        </p>
       </section>
 
       <!-- SECTION 5 -->
-      <section id="sec-spacetime">
-        <h2><span class="sec-num">05</span>Indefinite Spacetime Signatures \(\mathrm{Cl}(p, q)\)</h2>
-        <p>
-          In Euclidean \(\mathrm{Cl}(n, 0)\), all simple bivectors square to \(-1\) and generate compact rotations only.
-          Indefinite signatures (\(q > 0\)) split Grade-2 bivectors into compact spatial rotations (\(B^2 = -1\)) and
-          non-compact hyperbolic Lorentz boosts (\(B^2 = +1\)). Comparing all four 4D signatures (\(D = 16\), exact
-          <code>161,048</code> params) on <code>s5_seq</code> and <code>oh_pose</code> (\(N = 2500\), 3 seeds) revealed a major
-          indefinite-metric breakthrough:
-        </p>
-
-        <div class="callout finding">
-          <strong>Phase 3A Discovery:</strong> All three indefinite 4D signatures crushed both Euclidean \(\mathrm{Cl}(4,0)\)
-          (<code>0.837</code>) and non-associative <code>scrambled[D=16]</code> (<code>0.711</code>) on <code>s5_seq</code>, led by
-          <strong>Minkowski <code>geoglu[Cl(3,1) M4(R)]</code> = <code>0.967 ± 0.037</code></strong> (+13.0% over Euclidean, +25.6% over scrambled).
-          Crucially, \(\mathrm{Cl}(1,3)\) beat \(\mathrm{Cl}(4,0)\) by +9.7% on <code>s5_seq</code> and +8.0% on <code>oh_pose</code>
-          even though <em>both</em> are isomorphic to \(M_2(\mathbb{H})\)—isolating the indefinite boost/rotation split.
-        </div>
-
-        <p>
-          On 3.1M TinyStories (Phase 3B, FFN-only), raw 16D cross-coordinate capacity dominated final perplexity
-          (<code>scrambled[D=16]</code> <code>6.36 ± 0.01</code> vs. <code>Cl(3,0)</code>/<code>Cl(4,0)</code>/<code>Cl(1,3)</code>
-          <code>6.39</code> and <code>Cl(3,1)</code> <code>6.42</code>), though Clifford kernels delivered \(3.1\times\)–\(4.8\times\)
-          higher throughput (<code>305K–467K</code> vs. <code>97K tok/s</code>). Meanwhile, <code>dense-sandwich[Cl(3,1)]</code>
-          improved over Euclidean <code>Cl(3,0)</code> sandwich (<code>6.61</code> vs. <code>6.65</code>) and shifted operand \(v\)
-          into Grade-1 spacetime 4-vectors (<code>0.285–0.334</code> vs. <code>0.250</code> random) across every layer.
-        </p>
-      </section>
-
-      <!-- SECTION 6 -->
       <section id="sec-attn">
-        <h2><span class="sec-num">06</span>Balanced Sigmoid-Gated Residual Clifford Attention</h2>
+        <h2><span class="sec-num">05</span>Balanced-Gated Clifford Attention</h2>
         <p>
           Because the geometric product is bilinear, left-multiplying standard FlashAttention's aggregated context
-          \(C_t = \sum_{s \le t} \alpha_{t,s} V_s\) by the RMS-normalized query \(\hat{Q}_t\) distributes exactly across all
-          attended values in <strong>\(O(T)\) time and zero extra parameters</strong>:
-          \(\hat{Q}_t \star C_t \equiv \sum_{s \le t} \alpha_{t,s} (\hat{Q}_t \star V_s)\).
+          \(C_t = \sum_{s \le t} \alpha_{t,s} V_s\) by the RMS-normalized query \(\hat{Q}_t\) distributes across all
+          attended values in \(O(T)\) time and zero extra parameters:
+          \(\hat{Q}_t \star C_t = \sum_{s \le t} \alpha_{t,s} (\hat{Q}_t \star V_s)\). In our 50M and 124M GPTs where
+          <code>head_dim = 64</code>, each attention head splits into four 16D multivectors (<code>num_mvs = d_model // 16</code>)
+          and \(\hat{Q}_t\) is taken pre-RoPE and pre-QK-Norm so the operator stays position-invariant.
         </p>
         <p>
-          On structured groups (Phase 4A, exact <code>157,556</code> params), pure <code>geo[Cl(3,1)] + swiglu</code> hit
-          <strong><code>1.000 ± 0.001</code> on <code>s5_seq</code> and <code>1.000 ± 0.000</code> on <code>oh_pose</code></strong>
-          (crushing <code>std</code> <code>0.926 / 0.836</code>, <code>diag-gate</code> <code>0.945 / 0.997</code>, and non-associative
-          <code>scrambled</code> <code>0.817 / 1.000</code>), while <code>CliffordRotorPosEnc</code> tripled OOD length-6 accuracy
-          (<code>0.074 / 0.095</code> vs. <code>0.024 / 0.030</code>).
+          On group sequences (\(N=2500\), 3 seeds, exact 157,556 params), pure <code>geo[Cl(3,1)] + swiglu</code> solved both
+          <code>s5_seq</code> (1.000 ± 0.001) and <code>oh_pose</code> (1.000 ± 0.000), ahead of <code>std</code> (0.926 / 0.836),
+          <code>diag-gate</code> (0.945 / 0.997), and non-associative <code>scrambled</code> (0.817 / 1.000). A \(\mathrm{Spin}(3)\)
+          rotor positional encoding (<code>geo-rope</code>) nudged OOD length-6 accuracy from 0.024 / 0.030 to 0.074 / 0.095—still
+          &gt;90% error—while hurting in-distribution accuracy (0.944 / 0.958) at 2.5× runtime, so we retained standard RoPE.
         </p>
         <p>
-          Yet on 3.1M TinyStories (Phase 4B), ungated \(\hat{Q}_t \star C_t\) accelerated early learning by <code>-3.0</code> PPL
-          at 4.1M tokens but trailed <code>std</code> by <code>+0.04</code> PPL at convergence (<code>6.46–6.47</code> vs.
-          <code>6.42</code>). Attention probes diagnosed the exact mechanism—a <strong>copy-head conflict</strong>: without an
-          additive \(C_t\) passthrough, induction heads must force \(Q_t\) to simultaneously match keys \(K_s\) <em>and</em>
-          approximate the scalar identity \(1\). Indeed, <code>sandwich[Cl(3,0)]</code> on TinyStories L0–L1 suppressed
-          <code>[Q, C]</code> below random (<code>0.397</code> vs. <code>0.431</code>) and packed <code>context</code> into scalars
-          (<code>G0 = 0.194</code>)—the exact inverse of <code>oh_pose</code>.
-        </p>
-        <p>
-          Zero-initialized residual gating (\(C_t + \alpha_h(\hat{Q}_t \star C_t)\), \(\alpha_h=0\)) trapped SGD in the
-          linear-attention basin (<code>0.887 / 0.853</code>). Upgrading to a <strong>variance-preserving convex blend</strong>
-          initialized at \(g_h = 0.5\) solved both domains cleanly:
+          On 3.1M TinyStories, ungated \(\hat{Q}_t \star C_t\) learned faster early (26.66 vs. 29.67 PPL at 4.1M tokens) but
+          converged +0.04 PPL worse than <code>std</code> (6.46–6.47 vs. 6.42) because verbatim induction heads lacked an additive
+          \(C_t\) passthrough. Zero-initialized residual gating (\(C_t + \alpha_m(\hat{Q}_t \star C_t)\), \(\alpha_m=0\)) trapped
+          SGD near linear attention on group sequences (0.887 / 0.853). Replacing it with a convex sigmoid gate initialized at 0.5
+          resolved both regimes:
         </p>
         <div class="eq-block">
-          $$O_t^{(h)} = \frac{(1 - g_h)\, C_t^{(h)} + g_h\, \bigl(\hat{Q}_t^{(h)} \star C_t^{(h)}\bigr)}{\sqrt{(1 - g_h)^2 + g_h^2}},
-          \qquad g_h = \sigma(\gamma_h), \quad \gamma_h^{(0)} = 0.$$
+          $$O_t^{(m)} = \frac{(1 - g_m)\, C_t^{(m)} + g_m\, \bigl(\hat{Q}_t^{(m)} \star C_t^{(m)}\bigr)}{\sqrt{(1 - g_m)^2 + g_m^2}},
+          \qquad g_m = \sigma(\gamma_m), \quad \gamma_m^{(0)} = 0.$$
         </div>
+        <p>
+          Dividing by \(\sqrt{(1 - g_m)^2 + g_m^2}\) preserves output variance whenever the two branches are uncorrelated (as at
+          initialization) while giving equal gradient flow on Step 1. (When \(\hat{Q}_t\) later aligns with the scalar identity so
+          \(\hat{Q}_t \star C_t \approx \pm C_t\), the branches become correlated and variance is no longer strictly invariant.)
+        </p>
 
         <div class="figure-card">
           <div class="figure-head">
-            <div class="figure-title"><span class="figure-tag">FIG 2</span>Indefinite Spacetime Signatures (3A) &amp; Balanced-Gated TinyStories Record (4C)</div>
+            <div class="figure-title"><span class="figure-tag">FIG 2</span>4D Signatures on <code>s5_seq</code> &amp; Balanced-Gated TinyStories PPL</div>
           </div>
           <div class="figure-canvas" id="fig-spacetime-attn"></div>
           <div class="figure-caption">
-            <strong>Left (Phase 3A):</strong> Indefinite 4D signatures crush Euclidean \(\mathrm{Cl}(4,0)\) and scrambled controls on
-            <code>s5_seq</code>. <strong>Right (Phase 4C):</strong> Balanced sigmoid-gated <code>geo-gate[Cl(3,1)] + swiglu</code> sets
-            the all-time TinyStories record (<code>6.33 ± 0.01</code> PPL, tightest variance across all arms) and achieves the first clean
-            multi-seed associativity win over <code>scrambled</code> on natural language—while preserving <code>0.999 / 0.999</code> on
-            <code>s5_seq / oh_pose</code> and inducing spontaneous Copy (<code>g ≈ 0.38–0.43</code>) vs. Compose (<code>g ≈ 0.50–0.53</code>) head splits.
+            <strong>Left:</strong> Indefinite 4D signatures outperform Euclidean \(\mathrm{Cl}(4,0)\) and scrambled controls on
+            <code>s5_seq</code> (see Table 3 for <code>oh_pose</code>, where <code>scrambled[D=16]</code> reached 0.918).
+            <strong>Right:</strong> Balanced-gated <code>geo-gate[Cl(3,1)] + swiglu</code> improves over <code>std</code> on 3.1M
+            TinyStories (6.33 ± 0.01 vs. 6.41 ± 0.03 PPL) while holding 0.999 / 0.999 on <code>s5_seq / oh_pose</code> and splitting
+            heads into copy (\(g_h \approx 0.38\)–0.43) and compose (\(g_h \approx 0.50\)–0.53) roles. Note: TinyStories uses 2 seeds
+            per arm, and seed 2 of <code>diag-res-gate</code> (6.32) beat both <code>Cl(3,1)</code> seeds (6.34, 6.33), so gaps among
+            the top gated arms lie within 2-seed variance.
           </div>
         </div>
       </section>
 
-      <!-- SECTION 7 -->
-      <section id="sec-scale50m">
-        <h2><span class="sec-num">07</span>Real-World 50M GPT Scale-Up &amp; The Shared-\(Q\) Interference Law</h2>
+      <!-- SECTION 6 -->
+      <section id="sec-scale">
+        <h2><span class="sec-num">06</span>Scaling to 50M and 124M Language Models</h2>
         <p>
-          Integrating our native orthonormal \(M_4(\mathbb{R})\) kernel into a modern decoder-only LM
-          (<code>CliffordGPT</code>: RoPE, RMSNorm, QK-Norm, FlashAttention, GPT-2 BPE <code>vocab=50,304</code>,
-          <code>ctx=1024</code>), we first ran a 4-arm 50M × 500M-token bake-off on <strong>FineWeb-Edu</strong> (Phase 5A).
-          Both gated architectures beat standard GPT by more than <code>1.0</code> PPL at 93–96% throughput:
-          <code>diag-swiglu</code> (<code>3.7153</code> / <code>41.07</code> PPL) and <code>sta-swiglu</code>
-          (<code>3.7206</code> / <code>41.29</code> PPL) vs. <code>std-swiglu</code> (<code>3.7449</code> / <code>42.30</code> PPL)
-          and activation-free <code>sta-full</code> (<code>3.7781</code> / <code>43.73</code> PPL). Deep probes of
-          <code>sta-swiglu</code> uncovered <strong>5/5 exact induction-head identification</strong> via \(g_h\)
-          (<code>r = -0.8896</code>), a <strong>10.6× spontaneous Grade-0 identity surge</strong> in Layer 0
-          (<code>66.5% → 18.7%</code> in L7 vs. flat <code>~6%</code> in <code>std</code>/<code>diag</code>),
-          <code>#1</code> exact induction copying (<code>86.1%</code> vs. <code>std</code> <code>71.7%</code>), and
-          <code>#1</code> science prose PPL (<code>15.73</code> vs. <code>diag</code> <code>17.42</code>).
+          Integrating our native \(M_4(\mathbb{R})\) kernel into a modern decoder-only LM (<code>CliffordGPT</code>: RoPE,
+          RMSNorm, QK-Norm, FlashAttention, GPT-2 BPE <code>vocab=50,304</code>, <code>ctx=1024</code>), we first ran a 4-arm
+          50M × 500M-token comparison on <strong>FineWeb-Edu</strong> (single seed). Both gated models improved over
+          <code>std-swiglu</code> (3.7449 / 42.30 PPL) by more than 1.0 PPL at 96%–98% of standard throughput:
+          <code>diag-swiglu</code> reached 3.7153 (41.07 PPL) and <code>sta-swiglu</code> reached 3.7206 (41.29 PPL), while
+          activation-free <code>sta-full</code> trailed at 3.7781 (43.73 PPL). Probing <code>sta-swiglu</code> revealed an
+          \(r = -0.8896\) anti-correlation between head gates \(g_h\) and induction scores (identifying the exact top-5 induction
+          heads out of 64) and a 66.5% Layer-0 scalar-identity concentration (10.6× isotropic) decaying to 18.7% by Layer 7.
         </p>
 
-        <h3>Code + Math + Prose (8 Unified Arms) &amp; The Shared-\(Q\) Interference Law</h3>
+        <h3>6.2 50M Code + Math + Prose (8 Arms) &amp; Query-Basis Interference</h3>
         <p>
-          Next, we trained <strong>8 unified 50M × 500M arms</strong> on a balanced symbolic+prose mixture
-          (<strong>30% FineWeb-Edu + 35% CodeParrot Python + 35% FineMath-4+</strong>), introducing
-          <strong>token-conditioned gating</strong> \(g_h(x_t) = \sigma(W_g x_t + b_g)\) (+0.25% params), shared-query
-          3-way hybrids (<code>Copy + Diag + Cl(3,1)</code>), and a <strong>Disjoint Head-Split</strong> control
-          (4 <code>diag-tok</code> heads <code>H0–H3</code> + 4 <code>sta-tok</code> heads <code>H4–H7</code>).
+          To test structured symbolic domains alongside prose, we trained 8 unified 50M × 500M arms on a balanced mixture
+          (30% FineWeb-Edu, 35% CodeParrot Python, 35% FineMath-4+), adding <strong>token-conditioned gating</strong>
+          \(g_m(x_t) = \sigma(W_g x_t + b_g)\) (+0.25% params, 32 gates/layer), shared-query 3-way hybrids
+          (<code>Copy + Diag + Cl(3,1)</code>), and a <strong>disjoint head-split</strong> control (4 <code>diag-tok</code> heads
+          <code>H0–H3</code> + 4 <code>sta-tok</code> heads <code>H4–H7</code> per layer).
         </p>
 
         <div class="figure-card">
           <div class="figure-head">
-            <div class="figure-title"><span class="figure-tag">FIG 3</span>The Shared-\(Q\) Geometric Interference Law &amp; Disjoint Head-Split Recovery</div>
+            <div class="figure-title"><span class="figure-tag">FIG 3</span>Query-Basis Interference in Shared-\(Q\) Hybrids &amp; Disjoint Head-Split Recovery</div>
           </div>
           <div class="figure-canvas" id="fig-interference"></div>
           <div class="figure-caption">
-            <strong>Left:</strong> Sharing one query tensor \(Q\) between 1D Hadamard gating (wants isotropic <code>G0 ≈ 6%</code>)
-            and \(\mathrm{Cl}(3,1)\) (wants near-identity operators <code>G0 ≈ 54–61%</code>) crushes <code>hybrid-tok</code>'s
-            <code>G0</code> in half and degrades loss below <code>std</code>. Assigning disjoint heads (<code>headsplit-tok</code>)
-            eliminates interference inside the exact same layer: <code>H0–H3</code> stays flat at <code>6–8%</code> while
-            <code>H4–H7</code> recovers and amplifies full \(\mathrm{Cl}(3,1)\) geometry (peaking at <code>69%</code> in L1 Prose).
-            <strong>Right:</strong> <code>headsplit-tok</code> jumps from #8 (<code>2.5136</code>) to #3 (<code>2.4953</code>)—the
-            exact linear midpoint of <code>diag-tok</code> (<code>2.4890</code>) and <code>sta-tok</code> (<code>2.4996</code>).
+            <strong>Left:</strong> Sharing one query tensor \(Q\) between 1D Hadamard gating (which prefers isotropic coordinates,
+            <code>G0</code> ≈ 6%) and \(\mathrm{Cl}(3,1)\) (which concentrates early queries near scalar identity, <code>G0</code> ≈ 54%–61%)
+            cuts <code>hybrid-tok</code>'s <code>G0</code> in half and degrades loss below <code>std</code>. Assigning disjoint heads
+            (<code>headsplit-tok</code>) removes the interference inside the same layer: <code>H0–H3</code> stays flat at 6%–8% while
+            <code>H4–H7</code> recovers full domain-stratified \(\mathrm{Cl}(3,1)\) geometry (peaking at 69% in L1 Prose).
+            <strong>Right:</strong> <code>headsplit-tok</code> moves from #8 (2.5136) to #3 (2.4953)—the linear midpoint of
+            <code>diag-tok</code> (2.4890) and <code>sta-tok</code> (2.4996).
           </div>
         </div>
 
@@ -518,7 +620,7 @@
                 <td class="num win-diag">1.2201</td>
                 <td class="num win-diag">2.4959</td>
                 <td class="num">94.8%</td>
-                <td class="num">100% (+3.05)</td>
+                <td class="num">8/8 (+3.05)</td>
                 <td class="num">67,577</td>
               </tr>
               <tr>
@@ -528,17 +630,17 @@
                 <td class="num">1.2274</td>
                 <td class="num">2.4993</td>
                 <td class="num">94.2%</td>
-                <td class="num">88% (+2.35)</td>
+                <td class="num">7/8 (+2.35)</td>
                 <td class="num">70,854</td>
               </tr>
               <tr>
-                <td><strong><code>headsplit-tok-swiglu</code></strong> (4+4 disjoint)</td>
-                <td class="num"><strong>2.4953</strong></td>
+                <td><code>headsplit-tok-swiglu</code>* (4+4 disjoint)</td>
+                <td class="num">2.4953</td>
                 <td class="num">3.9677</td>
                 <td class="num">1.2270</td>
                 <td class="num">2.5016</td>
                 <td class="num win">94.9%</td>
-                <td class="num">100% (+3.02)</td>
+                <td class="num">8/8 (+3.02)</td>
                 <td class="num">69,301</td>
               </tr>
               <tr class="row-highlight">
@@ -548,7 +650,7 @@
                 <td class="num">1.2316</td>
                 <td class="num">2.5070</td>
                 <td class="num win">94.9%</td>
-                <td class="num win">100% (+3.17)</td>
+                <td class="num win">8/8 (+3.17)</td>
                 <td class="num">69,196</td>
               </tr>
               <tr>
@@ -558,7 +660,7 @@
                 <td class="num">1.2324</td>
                 <td class="num">2.5079</td>
                 <td class="num">93.4%</td>
-                <td class="num">88% (+2.47)</td>
+                <td class="num">7/8 (+2.47)</td>
                 <td class="num">69,462</td>
               </tr>
               <tr>
@@ -568,7 +670,7 @@
                 <td class="num">1.2355</td>
                 <td class="num">2.5200</td>
                 <td class="num">93.4%</td>
-                <td class="num">100% (+2.55)</td>
+                <td class="num">8/8 (+2.55)</td>
                 <td class="num">72,420</td>
               </tr>
               <tr>
@@ -578,7 +680,7 @@
                 <td class="num">1.2371</td>
                 <td class="num">2.5214</td>
                 <td class="num">92.0%</td>
-                <td class="num">100% (+2.92)</td>
+                <td class="num">8/8 (+2.92)</td>
                 <td class="num">64,066</td>
               </tr>
               <tr>
@@ -588,36 +690,33 @@
                 <td class="num">1.2369</td>
                 <td class="num">2.5236</td>
                 <td class="num">92.7%</td>
-                <td class="num">100% (+3.14)</td>
+                <td class="num">8/8 (+3.14)</td>
                 <td class="num">64,018</td>
               </tr>
             </tbody>
           </table>
-          <div class="table-caption">Table 3: Unified 8-arm 50M × 500M Code+Math+Prose leaderboard. Token-conditioned gating lifts both standalone families; <code>sta-tok</code> exhibits domain-stratified <code>G0</code> (Code <code>0.284</code> &lt; Math <code>0.336</code> &lt; Prose <code>0.383</code>) and per-token Copy/Compose switching (<code>0.41</code> on repeated symbols vs. <code>0.57</code> on scope transitions).</div>
+          <div class="table-caption">Table 4: 8-arm 50M × 500M Code+Math+Prose comparison. *<code>headsplit-tok-swiglu</code> was evaluated offline on the exact locked 1.31M-token validation split shared by the other seven arms. In <code>sta-tok-swiglu</code>, mean <code>G0</code> stratifies by domain (Code 0.284 &lt; Math 0.336 &lt; Prose 0.383).</div>
         </div>
-      </section>
 
-      <!-- SECTION 8 -->
-      <section id="sec-scale124m">
-        <h2><span class="sec-num">08</span>Scaling to 124M GPT-2 Small (2.5B Tokens)</h2>
+        <h3>6.3 Scaling to 124M GPT-2 Small (2.5B Tokens)</h3>
         <p>
-          We scaled the three standalone architectures—<code>std-swiglu</code> (<code>123.59M</code>),
-          <code>diag-tok-swiglu</code> (<code>124.03M</code>), and <code>sta-tok-swiglu</code> (<code>124.03M</code>, exact
-          iso-parameter)—to <strong>GPT-2 Small</strong> (<code>L=12, d=768, H=12, d_ff=2048, ctx=1024</code>) trained for
-          <strong>2.50 billion tokens</strong> (<code>9,536</code> steps, locked <code>1.31M</code>-token validation split)
-          on the 30% Prose / 35% Python / 35% FineMath-4+ corpus.
+          We scaled the three standalone architectures—<code>std-swiglu</code> (123.59M), <code>diag-tok-swiglu</code> (124.03M),
+          and <code>sta-tok-swiglu</code> (124.03M, exact iso-parameter with <code>diag-tok</code>)—to GPT-2 Small
+          (<code>L=12, d=768, H=12, d_ff=2048</code>, 48 multivectors/layer, <code>ctx=1024</code>) trained for 2.50B tokens
+          (9,536 steps, locked 1.31M-token validation split) on the 30/35/35 Prose/Code/Math mixture.
         </p>
 
         <div class="figure-card">
           <div class="figure-head">
-            <div class="figure-title"><span class="figure-tag">FIG 4</span>124M × 2.5B Learning Curves &amp; 50M → 124M Gap Shrinkage</div>
+            <div class="figure-title"><span class="figure-tag">FIG 4</span>124M × 2.5B Learning Curves &amp; 50M → 124M Gap Narrowing</div>
           </div>
           <div class="figure-canvas" id="fig-scale124m"></div>
           <div class="figure-caption">
-            <strong>Both token-gated models break sub-8.0 PPL ahead of standard GPT.</strong> Crucially, scaling from
-            <code>50M / 500M</code> to <code>124M / 2.5B</code> shrinks the validation gap between <code>sta-tok</code> and
-            <code>diag-tok</code> by <strong>2.7× overall</strong> (<code>10.6 → 3.9</code> milli-nats) and <strong>6.4× on
-            Python Code</strong> (<code>11.5 → 1.8</code> milli-nats, with <code>sta-tok</code> leading on Code in 10 of 24 checkpoints).
+            <strong>Both token-gated models break below 8.0 PPL ahead of standard GPT.</strong> Moving from 50M / 500M to
+            124M / 2.5B tokens narrows the single-seed gap between <code>sta-tok</code> and <code>diag-tok</code> by 2.7× absolute
+            (2.2× relative) overall and 6.4× absolute (5.1× relative) on Python Code, where <code>sta-tok</code> led
+            <code>diag-tok</code> at 14 of 24 checkpoints. Note that <code>diag-tok</code>'s lead over <code>std</code> also
+            compressed 1.55× as base loss dropped.
           </div>
         </div>
 
@@ -630,7 +729,7 @@
                 <th class="num">Prose</th>
                 <th class="num">Code</th>
                 <th class="num">Math</th>
-                <th class="num">HS</th>
+                <th class="num">HS (2K)</th>
                 <th class="num">Ind.</th>
                 <th class="num">60-Prb</th>
                 <th class="num">Math Alg</th>
@@ -646,9 +745,9 @@
                 <td class="num">2.0633</td>
                 <td class="num">32.6%</td>
                 <td class="num">95.9%</td>
-                <td class="num">66.7%</td>
-                <td class="num">80% (+2.14)</td>
-                <td class="num">50% (-0.44)</td>
+                <td class="num">40/60</td>
+                <td class="num">12/15 (+2.14)</td>
+                <td class="num">5/10 (-0.44)</td>
               </tr>
               <tr class="row-highlight-diag">
                 <td><strong><code>diag-tok-swiglu</code></strong></td>
@@ -658,9 +757,9 @@
                 <td class="num win-diag">2.0460</td>
                 <td class="num win-diag">32.7%</td>
                 <td class="num">94.9%</td>
-                <td class="num win-diag">68.3%</td>
-                <td class="num">73% (+1.72)</td>
-                <td class="num">40% (-0.76)</td>
+                <td class="num win-diag">41/60</td>
+                <td class="num">11/15 (+1.72)</td>
+                <td class="num">4/10 (-0.76)</td>
               </tr>
               <tr class="row-highlight">
                 <td><strong><code>sta-tok-swiglu</code></strong></td>
@@ -670,30 +769,44 @@
                 <td class="num">2.0506</td>
                 <td class="num">31.9%</td>
                 <td class="num win">96.4%</td>
-                <td class="num win">68.3%</td>
-                <td class="num win">80% (+2.02)</td>
-                <td class="num win">50% (-0.06)</td>
+                <td class="num win">41/60</td>
+                <td class="num">12/15 (+2.02)</td>
+                <td class="num">5/10 (-0.06)</td>
               </tr>
             </tbody>
           </table>
           <div class="table-caption">
-            Table 4: Final 124M × 2.5B validation loss, HellaSwag (2K <code>acc_norm</code>), induction copying, and 60-item reasoning probe suite.
-            All three models hit <code>100%</code> Python Syntax (<code>+4.75</code> to <code>+4.93</code>). <code>diag-tok</code> led Multi-Hop Entity
-            (<code>88%</code> vs. <code>75%</code>) and Py Var accuracy (<code>47%</code> vs. <code>40%</code>), while <code>sta-tok</code> held the top
-            Py Var margin (<code>-0.10</code>), top Induction Copy (<code>96.4%</code>), and a <code>+0.70</code>-nat margin advantage over <code>diag-tok</code> on Non-Commutative Order Reasoning.
+            Table 5: 124M × 2.5B validation loss, HellaSwag (2K <code>acc_norm</code>), induction copying (<code>n_seqs=48, half_len=40</code>),
+            and diagnostic 60-item forced-choice probes (exact <code>k/N</code> counts and mean log-probability margins; all three models scored
+            12/12 on Python Syntax). Because subscore differences are 1–2 items and Py Var (5/15–7/15) and Non-Comm (4/10–5/10) sit at or below
+            50% binary chance, the 60-item suite is diagnostic rather than statistically decisive.
           </div>
         </div>
+      </section>
 
-        <h3>8.2 The Three-Stage 12-Layer Spacetime Circuit</h3>
+      <!-- SECTION 7 -->
+      <section id="sec-mechanistic">
+        <h2><span class="sec-num">07</span>Mechanistic Structure &amp; Causal Gate Interventions at 124M</h2>
+        <h3>7.1 Three-Stage Depth Organization (Shared vs. Clifford-Specific)</h3>
         <p>
-          Inspecting all 12 layers of <code>sta-tok-swiglu</code> losslessly in \(\mathrm{Cl}(3,1)\) blades reveals an
-          emergent, cleanly separated <strong>three-stage computational pipeline</strong>—while <code>std</code> and
-          <code>diag-tok</code> stay completely flat at random isotropic <code>G0 ≈ 5.5–6.2%</code>:
+          Inspecting all 12 layers reveals a structured depth profile across early (L0–L4), middle (L5–L7), and late (L8–L11)
+          layers. Importantly, the functional division of labor—early conditioning, a mid-network copy corridor where \(g(x_t)\)
+          dips and anti-correlates with head induction scores (\(r = -0.6222\) in <code>sta-tok</code>; an even stronger
+          \(r = -0.6498\) in <code>diag-tok</code>), and late composition—is <strong>shared by both token-gated families</strong>.
+        </p>
+        <p>
+          What is unique to <code>sta-tok-swiglu</code> is the observable \(\mathrm{Cl}(3,1)\) grade hierarchy: Layer 0 concentrates
+          81.6% of Math query energy (80.0% Prose, 65.0% Code—up to 13.1× isotropic) into the Grade-0 scalar identity, while
+          <code>std</code> and <code>diag-tok</code> stay flat at 5.5%–6.2%. Renormalizing L0's remaining 18.4% non-scalar energy
+          across <code>G1..G4</code> gives \([0.283, 0.397, 0.255, 0.060]\), closely matching isotropic noise
+          \([0.267, 0.400, 0.267, 0.067]\), and the coordinate boost ratio remains near 0.50 (0.466–0.536) in every layer. Early
+          queries are therefore scalar-dominated near-identity operators \(Q \approx \alpha \cdot 1 + \varepsilon M \in \mathrm{GL}_4(\mathbb{R})\)
+          rather than pure Grade-2 Lorentz bivector generators in \(\mathfrak{spin}(3,1)\).
         </p>
 
         <div class="figure-card">
           <div class="figure-head">
-            <div class="figure-title"><span class="figure-tag">FIG 5</span>Emergent Three-Stage 12-Layer Spacetime Circuit (<code>sta-tok-swiglu</code>)</div>
+            <div class="figure-title"><span class="figure-tag">FIG 5</span>12-Layer Grade-0 Scalar Trajectory &amp; Dynamic Gate Profile (<code>sta-tok-swiglu</code>)</div>
             <div class="fig-controls" role="group" aria-label="Domain selector">
               <button class="fig-btn active" data-circuit-domain="math">Math</button>
               <button class="fig-btn" data-circuit-domain="code">Code</button>
@@ -702,24 +815,23 @@
           </div>
           <div class="figure-canvas" id="fig-circuit"></div>
           <div class="figure-caption">
-            <strong>Toggle domains above:</strong> (1) <strong>Stage 1 (L0–L4)</strong> concentrates up to <code>81.6%</code> of
-            L0 query energy into the Grade-0 scalar identity (<strong>13.1× random</strong>), forming gentle Lie perturbations
-            \(Q \approx \alpha \cdot 1 + \varepsilon B\) while stratifying by domain (Code <code>0.351</code> &lt; Math <code>0.378</code> &lt; Prose <code>0.426</code>).
-            (2) <strong>Stage 2 (L5–L7)</strong> drops \(g(x_t)\) to <code>0.423–0.453</code> (<code>r = -0.6222</code>) for linear induction copying.
-            (3) <strong>Stage 3 (L8–L11)</strong> collapses <code>G0</code> to <code>15–19%</code> and surges \(g(x_t)\) to <code>0.655</code>
-            for full non-commutative Clifford composition (<code>G2 = 30.8%</code>, <code>G3 = 24.1%</code>).
+            <strong>Toggle domains above:</strong> Early layers (L0–L4) concentrate query energy into scalar identity <code>G0</code>
+            (stratified by domain: Code 0.351 &lt; Math 0.378 &lt; Prose 0.426); mid layers (L5–L7) drop \(g(x_t)\) to 0.423–0.453
+            for linear retrieval; late layers (L8–L11) lower <code>G0</code> to 15%–19% while pushing \(g(x_t)\) up to 0.655.
           </div>
         </div>
 
-        <h3 id="sec-surgery">8.3 Causal Stage-Surgery Verification (8 Exact Interventions)</h3>
+        <h3>7.2 Causal Gate Interventions on 98,304 Locked Validation Tokens</h3>
         <p>
-          To prove each stage is causally load-bearing rather than decorative, we executed <strong>8 exact inference-time
-          gate interventions</strong> across both <code>sta-tok-swiglu</code> and <code>diag-tok-swiglu</code>:
+          To test whether these depth bands and dynamic gates are causally active, we ran eight inference-time gate interventions
+          on both <code>sta-tok-swiglu</code> and <code>diag-tok-swiglu</code>, evaluating domain perplexities on 32,768 locked
+          validation tokens per domain (98,304 total), calibrating <code>freeze_token_gates</code> on a disjoint 16,384-token/domain
+          slice, and using the unified <code>(48, 40)</code> induction protocol matching Table 5.
         </p>
 
         <div class="figure-card">
           <div class="figure-head">
-            <div class="figure-title"><span class="figure-tag">FIG 6</span>Causal Stage-Surgery Impact Across 124M Models</div>
+            <div class="figure-title"><span class="figure-tag">FIG 6</span>Causal Gate Interventions on 124M Models (98,304 Locked Validation Tokens)</div>
             <div class="fig-controls" role="group" aria-label="Model selector">
               <button class="fig-btn active" data-surgery-arm="sta">sta-tok-swiglu</button>
               <button class="fig-btn" data-surgery-arm="diag">diag-tok-swiglu</button>
@@ -727,71 +839,203 @@
           </div>
           <div class="figure-canvas" id="fig-surgery"></div>
           <div class="figure-caption">
-            <strong>Toggle models above:</strong> Disabling Stage 1 (<code>L0–L4 g=0</code>) wrecks Code/Math/Prose PPL by
-            <code>1000×</code>; forcing Stage 2 (<code>L5–L7 g=1</code>) zeroes Induction Copy and halves Math Algebra; disabling
-            Stage 3 (<code>L8–L11 g=0</code>) keeps copying largely alive (<code>81%</code>) but drops Math Algebra (<code>80% → 60%</code>)
-            and Non-Comm Order (<code>50% → 40%</code>); freezing dynamic \(g(x_t)\) costs <code>-9.8% / -8.1%</code> copying.
-            Most remarkably, flipping <strong>only 8 of 144 heads (5.6%)</strong> to <code>g=1</code> zeroes Induction Copy
-            while keeping Prose PPL intact (<code>19.2 → 20.9</code>) <em>and</em> <strong>boosting Math Algebra</strong>
-            (<code>80% → 87%</code> in <code>sta-tok</code>; <code>73% → 93%</code> in <code>diag-tok</code>).
+            <strong>Toggle models above:</strong> Both <code>sta-tok-swiglu</code> and <code>diag-tok-swiglu</code> exhibit the same
+            three-stage causal profile. Freezing \(g_m(x_t)\) to out-of-sample means costs +0.49 / +0.54 Mix PPL and -1.4% / -1.7%
+            induction copying. Forcing only the top 8 induction heads (5.6% of 144) to \(g=1\) eliminates synthetic induction copying
+            (0.1% in both models) and hits Code (2.5×) and Math (3.9×–4.3×) validation PPL much harder than Prose (1.6×–1.7×).
           </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compact">
+            <thead>
+              <tr>
+                <th>Intervention (<code>sta-tok</code> / <code>diag-tok</code>)</th>
+                <th class="num">Mix PPL</th>
+                <th class="num">Code PPL</th>
+                <th class="num">Math PPL</th>
+                <th class="num">Prose PPL</th>
+                <th class="num">Ind. Copy</th>
+                <th class="num">Math Alg (15)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>baseline</code></td>
+                <td class="num">7.21 / 7.18</td>
+                <td class="num">2.79 / 2.80</td>
+                <td class="num">5.66 / 5.62</td>
+                <td class="num">28.99 / 28.73</td>
+                <td class="num win">96.4% / 94.9%</td>
+                <td class="num">12/15 / 11/15</td>
+              </tr>
+              <tr>
+                <td><code>freeze_token_gates</code> <em>(disjoint cal)</em></td>
+                <td class="num">7.70 / 7.72</td>
+                <td class="num">2.96 / 2.97</td>
+                <td class="num">6.05 / 6.07</td>
+                <td class="num">31.08 / 31.09</td>
+                <td class="num">95.0% / 93.2%</td>
+                <td class="num">12/15 / 9/15</td>
+              </tr>
+              <tr>
+                <td><code>stage1_copy_L0_4</code> <em>(L0–4 \(g=0\))</em></td>
+                <td class="num fail">3879 / 4721</td>
+                <td class="num">3947 / 2453</td>
+                <td class="num">4114 / 3708</td>
+                <td class="num">3549 / 13426</td>
+                <td class="num fail">0.0% / 0.0%</td>
+                <td class="num">9/15 / 9/15</td>
+              </tr>
+              <tr>
+                <td><code>stage2_compose_L5_7</code> <em>(L5–7 \(g=1\))</em></td>
+                <td class="num fail">215.1 / 84.4</td>
+                <td class="num">54.3 / 20.3</td>
+                <td class="num">424.0 / 119.9</td>
+                <td class="num">486.2 / 294.6</td>
+                <td class="num fail">0.1% / 1.1%</td>
+                <td class="num">6/15 / 5/15</td>
+              </tr>
+              <tr>
+                <td><code>stage3_copy_L8_11</code> <em>(L8–11 \(g=0\))</em></td>
+                <td class="num">11.57 / 16.07</td>
+                <td class="num">4.38 / 6.82</td>
+                <td class="num">9.11 / 12.27</td>
+                <td class="num">47.59 / 59.78</td>
+                <td class="num">88.2% / 79.2%</td>
+                <td class="num">9/15 / 11/15</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong><code>top8_ind_compose</code></strong> <em>(8/144 heads \(g=1\))</em></td>
+                <td class="num">18.61 / 19.59</td>
+                <td class="num">7.00 / 7.17</td>
+                <td class="num">22.21 / 24.10</td>
+                <td class="num">47.33 / 49.73</td>
+                <td class="num fail">0.1% / 0.1%</td>
+                <td class="num win">13/15 / 14/15</td>
+              </tr>
+              <tr>
+                <td><code>all_copy_g0</code></td>
+                <td class="num fail">58534 / 18136</td>
+                <td class="num">11053 / 9538</td>
+                <td class="num">77735 / 11306</td>
+                <td class="num">293933 / 66619</td>
+                <td class="num fail">0.0% / 0.0%</td>
+                <td class="num">10/15 / 10/15</td>
+              </tr>
+              <tr>
+                <td><code>all_compose_g1</code></td>
+                <td class="num fail">1392 / 1984</td>
+                <td class="num">457 / 346</td>
+                <td class="num">2006 / 3950</td>
+                <td class="num">3331 / 6808</td>
+                <td class="num fail">0.0% / 0.0%</td>
+                <td class="num">10/15 / 8/15</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="table-caption">Table 6: Full causal gate intervention matrix on 98,304 locked validation tokens (32,768 per domain) across both 124M token-gated models.</div>
         </div>
 
         <div class="explorer-banner">
           <div>
-            <h3>Explore the Live 50M &amp; 124M Circuit Data Interactively</h3>
+            <h3>Explore the 50M &amp; 124M Circuit Data Interactively</h3>
             <p>
-              Step inside the standalone Spacetime Explorer to inspect token-by-token attention X-rays, the 64-head Copy/Compose
-              brain map, 3D concept geometry, and the interactive 124M Causal Stage-Surgery Lab—directly in your browser.
+              Open the standalone Spacetime Explorer to inspect token-level attention maps, the 64-head Copy/Compose atlas,
+              3D concept geometry, and the 124M gate-intervention data in your browser.
             </p>
           </div>
           <a href="explorer/index.html">Launch Explorer →</a>
         </div>
       </section>
 
+      <!-- SECTION 8 -->
+      <section id="sec-related">
+        <h2><span class="sec-num">08</span>Related Work</h2>
+        <p>
+          <strong>Clifford and Geometric Algebra Neural Networks.</strong> Clifford layers have been studied primarily in
+          equivariant physical and geometric settings: Clifford Neural Layers for PDEs (Brandstetter et al., 2023), Geometric
+          Clifford Algebra Networks (Ruhe et al., 2023a), Clifford Group Equivariant Neural Networks (Ruhe et al., 2023b), the
+          Geometric Algebra Transformer (GATr; Brehmer et al., 2023), and Lorentz-Equivariant Geometric Algebra Transformers
+          (L-GATr; Spinner et al., 2024). Our work asks a complementary question: what happens when Clifford products are used
+          inside unconstrained, non-equivariant language models compared head-to-head against variance-matched non-associative
+          bilinear and 1D multiplicative controls?
+        </p>
+        <p>
+          <strong>Grokking, Induction Heads &amp; Gated Attention.</strong> Our finite-group sweeps build on studies of grokking
+          and group representations (Power et al., 2022; Nanda et al., 2023; Chughtai et al., 2023; Stander et al., 2023),
+          identifying a sharp \(d_{\max} \ge 3\) boundary where associative matrix-like squaring separates from diagonal and
+          scrambled baselines. Our attention gating connects to GLU variants (Shazeer, 2020) and induction-head circuits
+          (Olsson et al., 2022), showing why language models require an additive copy path and how per-token gates isolate
+          copying into a small fraction of mid-layer heads.
+        </p>
+      </section>
+
       <!-- SECTION 9 -->
-      <section id="sec-honest">
-        <h2><span class="sec-num">09</span>Honest Assessment, Limitations &amp; Next Horizons</h2>
+      <section id="sec-discussion">
+        <h2><span class="sec-num">09</span>Discussion &amp; Limitations</h2>
         <div class="callout honest">
-          <strong>Where Clifford / Spacetime Algebra decisively wins:</strong>
-          (1) Non-abelian finite groups with \(d_{\max} \ge 3\) (<code>0.175–0.25</code> vs. <code>relu</code> failure and <code>scrambled</code> <code>0.30–0.40</code>);
-          (2) structured sequence composition (<code>1.000 / 1.000</code> on <code>s5_seq / oh_pose</code>, crushing both <code>diag-gate</code> and <code>scrambled</code>);
-          (3) 3.1M TinyStories Nano-LM (all-time record <code>6.33 ± 0.01</code> PPL); and
-          (4) 124M mechanistic interpretability (<code>13.1×</code> Lie-identity hierarchy, domain-stratified higher grades, <code>#1</code> induction copying <code>96.4%</code>, and stronger algebraic / non-commutative margins than <code>diag-tok</code>).
+          <strong>Where associative Clifford structure gives a clear advantage:</strong>
+          (1) Single-layer finite-group grokking with \(d_{\max} \ge 3\) (0.175–0.25 training fraction vs. ReLU failure and
+          0.30–0.40 for <code>scrambled</code>);
+          (2) sequence composition on <code>s5_seq</code> and <code>oh_pose</code> when placed in attention (1.000 / 1.000 ungated,
+          0.999 / 0.999 balanced-gated, ahead of <code>std</code>, <code>diag-gate</code>, and <code>scrambled</code>); and
+          (3) internal algebraic transparency in 50M–124M language models, where \(\mathrm{Cl}(3,1)\) blades expose the layer-wise,
+          domain-stratified scalar-identity profile and explain why shared-query hybrids fail.
           <br/><br/>
-          <strong>Where 1D gated controls remain strong:</strong>
-          Token-gated 1D Hadamard attention (<code>diag-tok-swiglu</code>) achieved the lowest aggregate pretraining loss at both
-          50M (<code>2.4890</code> vs. <code>2.4996</code>) and 124M (<code>2.0725</code> vs. <code>2.0764</code>) with simpler
-          elementwise compute, and replacing <code>SwiGLU</code> in the FFN with activation-free <code>GeoGLU</code>
-          (<code>sta-full</code>) lost <code>0.057</code> nats at 50M.
+          <strong>Where simpler 1D gated controls match or outperform it:</strong>
+          Token-gated 1D Hadamard attention (<code>diag-tok-swiglu</code>) achieves the lowest aggregate validation loss at both
+          50M (2.4890 vs. 2.4996) and 124M (2.0725 vs. 2.0764) with simpler elementwise compute and exhibits the exact same
+          three-stage causal gate structure; replacing <code>SwiGLU</code> in the FFN with pure bilinear <code>GeoGLU</code>
+          (<code>sta-full</code>) hurt 50M FineWeb-Edu loss by 0.057 nats; and in FFN-only 3D pose tracking (<code>oh_pose</code>),
+          <code>scrambled[D=16]</code> matched or exceeded every Clifford FFN signature.
         </div>
 
         <p>
-          <strong>Limitations &amp; Open Questions:</strong> While Phases 0–4 averaged 2–7 independent seeds per arm, our
-          50M and 124M pretraining runs are single-seed due to compute constraints, and our 60-item reasoning suite is
-          diagnostic rather than a replacement for large-scale benchmarks. The central open empirical question is whether the
-          strong <strong>2.7× overall / 6.4× Code gap shrinkage</strong> observed from 50M to 124M continues to a true
-          crossover at <strong>350M–1B+ parameters</strong>—or under multi-step reasoning fine-tuning (GSM8K, MBPP, ARC) on
-          the trained 124M checkpoints.
+          <strong>Limitations &amp; Open Questions:</strong> Finite-group and sequence sweeps averaged 2–7 independent seeds,
+          whereas our 50M and 124M pretraining runs are single-seed due to compute constraints; at 124M, the 0.0039-nat gap
+          between <code>diag-tok</code> and <code>sta-tok</code> is comparable to seed-to-seed variance seen on TinyStories
+          (0.003–0.006 nats). Resumed 124M Colab chunks also ran across mixed GPU tiers, so our 124M throughput figure (88.3%)
+          compares L4 steady-state steps specifically. Finally, our 60-item forced-choice suite is too small for statistically
+          tight reasoning comparisons; evaluating fine-tuned 124M checkpoints on standard benchmarks (GSM8K, MBPP, ARC) and testing
+          scaling at 350M–1B+ parameters remain open questions.
         </p>
       </section>
 
       <!-- SECTION 10 -->
       <section id="sec-cite">
-        <h2><span class="sec-num">10</span>Reproducibility &amp; Citation</h2>
+        <h2><span class="sec-num">10</span>Reproducibility, References &amp; Citation</h2>
         <p>
-          All code, unit tests (<code>src/gdnn/</code>, <code>tests/</code>), benchmarks (<code>bench/</code>), version-controlled
-          markdown reports across all 9,369 runs (<code>results/</code>), and the interactive Explorer are released under the
+          All code (<code>src/gdnn/</code>), unit tests (<code>tests/</code>), benchmarks (<code>bench/</code>), version-controlled
+          experiment reports across all 9,369 runs (<code>results/</code>), and the interactive Explorer are released under the
           MIT License.
         </p>
+
+        <h3>References</h3>
+        <ul style="font-size:0.9rem;line-height:1.55;">
+          <li>Brandstetter, J., van den Berg, R., Welling, M., &amp; Gupta, J. K. (2023). Clifford Neural Layers for PDE Modeling. <em>ICLR 2023</em>.</li>
+          <li>Brehmer, J., de Haan, P., Behrends, S., &amp; Cohen, T. (2023). Geometric Algebra Transformer. <em>NeurIPS 2023</em>.</li>
+          <li>Chughtai, B., Chan, L., &amp; Nanda, N. (2023). A Toy Model of Universality: Reverse Engineering How Networks Learn Group Operations. <em>ICML 2023</em>.</li>
+          <li>Dorst, L., Fontijne, D., &amp; Mann, S. (2007). <em>Geometric Algebra for Computer Science</em>. Morgan Kaufmann.</li>
+          <li>Lawson, H. B., &amp; Michelsohn, M.-L. (1989). <em>Spin Geometry</em>. Princeton University Press.</li>
+          <li>Lounesto, P. (2001). <em>Clifford Algebras and Spinors</em> (2nd ed.). Cambridge University Press.</li>
+          <li>Nanda, N., Chan, L., Lieberum, T., Smith, J., &amp; Steinhardt, J. (2023). Progress Measures for Grokking via Mechanistic Interpretability. <em>ICLR 2023</em>.</li>
+          <li>Olsson, C., Elhage, N., Nanda, N., Joseph, N., DasSarma, N., Henighan, T., et al. (2022). In-Context Learning and Induction Heads. <em>Transformer Circuits Thread</em>.</li>
+          <li>Power, A., Burda, Y., Edwards, H., Babuschkin, I., &amp; Misra, V. (2022). Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets. <em>arXiv:2201.02177</em>.</li>
+          <li>Ruhe, D., Gupta, J. K., de Keninck, S., Welling, M., &amp; Brandstetter, J. (2023a). Geometric Clifford Algebra Networks. <em>ICML 2023</em>.</li>
+          <li>Ruhe, D., Brandstetter, J., &amp; Forré, P. (2023b). Clifford Group Equivariant Neural Networks. <em>NeurIPS 2023</em>.</li>
+          <li>Shazeer, N. (2020). GLU Variants Improve Transformer. <em>arXiv:2002.05202</em>.</li>
+          <li>Spinner, J., Bresó, V., de Haan, P., Plehn, T., Thaler, J., &amp; Brehmer, J. (2024). Lorentz-Equivariant Geometric Algebra Transformers for High-Energy Physics. <em>NeurIPS 2024</em>.</li>
+          <li>Stander, D., Yu, Q., Fan, H., &amp; Biderman, S. (2023). Grokking Group Multiplication with Cosets. <em>ICML 2024</em>.</li>
+        </ul>
+
         <div class="bibtex-wrap">
           <button class="copy-btn" id="copy-bibtex">Copy BibTeX</button>
 <pre id="bibtex-code" style="margin:0;">@misc{horbal2026geometricdnn,
   author       = {Horbal, Miroslaw},
   title        = {Spacetime Clifford Algebra in Neural Networks: From Finite-Group Grokking to 124M-Parameter Language Models},
   year         = {2026},
-  howpublished = {\url{https://github.com/beegieb/geometric-dnn}},
-  note         = {9,369 controlled runs across Cl(p,q) kernels, balanced-gated Clifford attention, and 124M GPT-2 Small causal stage-surgery}
+  howpublished = {\url{https://github.com/beegieb/geometric-dnn}}
 }</pre>
         </div>
       </section>

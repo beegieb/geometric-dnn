@@ -45,12 +45,12 @@
       { id: "s5", label: "S5", d: "d=6" },
       { id: "f110", label: "F110", d: "d=10" },
     ];
-    // Values > 0.50 indicate failure at largest tested fraction (plotted at ceiling 0.56 with X)
+    // Values > max tested fraction (0.40 on S5 for relu, 0.50 elsewhere) plotted with ×
     const series = [
       { name: "gsquare Cl(8,0)", color: C.sta, vals: [0.20, 0.40, 0.25, 0.25, 0.25, 0.25, 0.175, 0.25] },
       { name: "scrambled (non-assoc)", color: C.scr, vals: [0.20, 0.20, 0.25, 0.35, 0.30, 0.35, 0.30, 0.40] },
       { name: "square (1D diag)", color: C.diag, vals: [0.125, 0.175, 0.20, null, 0.30, 0.50, 0.35, null] },
-      { name: "relu", color: C.std, vals: [0.25, 0.25, 0.20, null, null, null, null, null] },
+      { name: "relu", color: C.std, vals: [0.25, 0.25, 0.20, null, null, null, "gt04", null] },
     ];
 
     const W = 760, H = 320;
@@ -73,7 +73,7 @@
     }));
     svg.appendChild(el("text", {
       x: splitX + 8, y: m.t - 8, fill: C.sta, "font-size": 10.2, "font-weight": 700, "font-family": "Inter, sans-serif",
-    }, "Non-Abelian Irrep Regime (d_max ≥ 3): relu fails 5/5"));
+    }, "Higher-Irrep Regime (d_max ≥ 3): ReLU fails 5/5"));
     svg.appendChild(el("text", {
       x: m.l + 8, y: m.t - 8, fill: C.muted, "font-size": 10.2, "font-weight": 600, "font-family": "Inter, sans-serif",
     }, "d_max ≤ 2"));
@@ -110,10 +110,10 @@
     series.forEach((s, si) => {
       let pathD = "";
       s.vals.forEach((v, i) => {
-        if (v === null) return;
+        if (typeof v !== "number") return;
         const x = xOf(i) + jitter[si];
         const y = yOf(v);
-        pathD += (pathD && s.vals[i - 1] !== null ? " L " : " M ") + `${x.toFixed(1)} ${y.toFixed(1)}`;
+        pathD += (pathD && typeof s.vals[i - 1] === "number" ? " L " : " M ") + `${x.toFixed(1)} ${y.toFixed(1)}`;
       });
       if (pathD) {
         svg.appendChild(el("path", {
@@ -123,7 +123,17 @@
       }
       s.vals.forEach((v, i) => {
         const x = xOf(i) + jitter[si];
-        if (v === null) {
+        if (v === "gt04") {
+          const y = yOf(0.44);
+          svg.appendChild(el("text", {
+            x, y: y + 4, "text-anchor": "middle", fill: s.color,
+            "font-size": 11, "font-weight": 700, "font-family": "Inter, sans-serif",
+          }, "×"));
+          svg.appendChild(el("text", {
+            x, y: y - 5, "text-anchor": "middle", fill: C.muted,
+            "font-size": 8.2, "font-family": "JetBrains Mono, monospace",
+          }, ">0.4"));
+        } else if (v === null) {
           const y = yOf(0.555) + (si === 2 ? -4 : 4);
           svg.appendChild(el("text", {
             x, y: y + 4, "text-anchor": "middle", fill: s.color,
@@ -149,8 +159,8 @@
     });
     svg.appendChild(el("text", {
       x: m.l + pw, y: 20, "text-anchor": "end", fill: C.muted,
-      "font-size": 10, "font-family": "Inter, sans-serif",
-    }, "× = failed at >0.50"));
+      "font-size": 9.5, "font-family": "Inter, sans-serif",
+    }, "× = failed at max tested fraction"));
 
     host.appendChild(svg);
   }
@@ -178,7 +188,7 @@
 
     svg.appendChild(el("text", {
       x: 16, y: 20, fill: C.ink, "font-size": 11.5, "font-weight": 700, "font-family": "Inter, sans-serif",
-    }, "A. Phase 3A: s5_seq Accuracy (Indefinite vs. Euclidean)"));
+    }, "A. s5_seq Accuracy by 4D Signature (N=2500)"));
 
     const lX = 110, lW = 212, rowH = 31, startY = 38;
     const scaleA = (v) => lX + ((v - 0.50) / 0.54) * lW;
@@ -228,7 +238,7 @@
 
     svg.appendChild(el("text", {
       x: 404, y: 20, fill: C.ink, "font-size": 11.5, "font-weight": 700, "font-family": "Inter, sans-serif",
-    }, "B. Phase 4C: TinyStories 3.1M Val PPL (lower is better)"));
+    }, "B. TinyStories 3.1M Val PPL (2 seeds, lower better)"));
 
     const rX = 526, rW = 190;
     const scaleB = (v) => rX + ((v - 6.28) / (6.46 - 6.28)) * rW;
@@ -269,7 +279,7 @@
   }
 
   /* =========================================================================
-   * FIGURE 3: Phase 5B/5C — Shared-Q Interference Law & Disjoint Head-Split
+   * FIGURE 3: Query-Basis Interference & Disjoint Head-Split Recovery
    * ========================================================================= */
   function renderFig3() {
     const host = clear("fig-interference");
@@ -281,7 +291,7 @@
     // Panel A: L0 -> L7 Query G0 Identity Concentration (Prose domain)
     svg.appendChild(el("text", {
       x: 16, y: 20, fill: C.ink, "font-size": 11.5, "font-weight": 700, "font-family": "Inter, sans-serif",
-    }, "A. Shared-Q Collapse vs. Disjoint Head-Split Recovery (Prose G0)"));
+    }, "A. Shared-Q vs. Disjoint Head-Split (Prose G0)"));
 
     const m = { l: 48, t: 40, w: 345, h: 192 };
     const xL = (l) => m.l + (l / 7) * m.w;
@@ -527,9 +537,9 @@
     svg.appendChild(el("rect", { x: s2End, y: m.t, width: m.l + pw - s2End, height: ph, fill: "#f6f0fd", opacity: 0.85 }));
 
     const stageLabels = [
-      { x: (m.l + s1End) / 2, t: "Stage 1 (L0–L4): Lie Perturbations", c: C.sta },
-      { x: (s1End + s2End) / 2, t: "Stage 2 (L5–L7): Copy", c: C.copy },
-      { x: (s2End + m.l + pw) / 2, t: "Stage 3 (L8–L11): Clifford Compose", c: C.scr },
+      { x: (m.l + s1End) / 2, t: "Early (L0–L4): Scalar Identity", c: C.sta },
+      { x: (s1End + s2End) / 2, t: "Mid (L5–L7): Copy", c: C.copy },
+      { x: (s2End + m.l + pw) / 2, t: "Late (L8–L11): Composition", c: C.scr },
     ];
     stageLabels.forEach((s) => {
       svg.appendChild(el("text", {
@@ -631,24 +641,24 @@
   }
 
   /* =========================================================================
-   * FIGURE 6: Phase 6 — Causal Stage-Surgery Impact Matrix (interactive arm)
+   * FIGURE 6: 124M Causal Gate Interventions on 98,304 Locked Val Tokens
    * ========================================================================= */
   const SURGERY_DATA = {
     sta: [
-      { label: "Baseline (learned)", ind: 94.9, alg: 80, prosePpl: 19.17, tag: "ref" },
-      { label: "Freeze g(x) → static", ind: 85.1, alg: 73, prosePpl: 19.09, tag: "dyn" },
-      { label: "Top-8 Ind Heads (5.6%) g=1", ind: 0.0, alg: 87, prosePpl: 20.88, tag: "surg" },
-      { label: "Stage 3 (L8–11) g=0", ind: 81.0, alg: 60, prosePpl: 54.56, tag: "s3" },
-      { label: "Stage 2 (L5–7) g=1", ind: 0.0, alg: 40, prosePpl: 309.19, tag: "s2" },
-      { label: "Stage 1 (L0–4) g=0", ind: 0.0, alg: 60, prosePpl: 5475.44, tag: "s1" },
+      { label: "Baseline (learned)", ind: 96.4, alg: 80, mixPpl: 7.21, tag: "ref" },
+      { label: "Freeze g(x) → static", ind: 95.0, alg: 80, mixPpl: 7.70, tag: "dyn" },
+      { label: "Top-8 Ind Heads (5.6%) g=1", ind: 0.1, alg: 87, mixPpl: 18.61, tag: "surg" },
+      { label: "Late (L8–11) g=0", ind: 88.2, alg: 60, mixPpl: 11.57, tag: "s3" },
+      { label: "Mid (L5–7) g=1", ind: 0.1, alg: 40, mixPpl: 215.14, tag: "s2" },
+      { label: "Early (L0–4) g=0", ind: 0.0, alg: 60, mixPpl: 3878.93, tag: "s1" },
     ],
     diag: [
-      { label: "Baseline (learned)", ind: 94.0, alg: 73, prosePpl: 18.07, tag: "ref" },
-      { label: "Freeze g(x) → static", ind: 85.9, alg: 60, prosePpl: 19.62, tag: "dyn" },
-      { label: "Top-8 Ind Heads (5.6%) g=1", ind: 0.0, alg: 93, prosePpl: 21.49, tag: "surg" },
-      { label: "Stage 3 (L8–11) g=0", ind: 69.0, alg: 73, prosePpl: 75.34, tag: "s3" },
-      { label: "Stage 2 (L5–7) g=1", ind: 1.6, alg: 33, prosePpl: 229.56, tag: "s2" },
-      { label: "Stage 1 (L0–4) g=0", ind: 0.0, alg: 60, prosePpl: 9458.65, tag: "s1" },
+      { label: "Baseline (learned)", ind: 94.9, alg: 73, mixPpl: 7.18, tag: "ref" },
+      { label: "Freeze g(x) → static", ind: 93.2, alg: 60, mixPpl: 7.72, tag: "dyn" },
+      { label: "Top-8 Ind Heads (5.6%) g=1", ind: 0.1, alg: 93, mixPpl: 19.59, tag: "surg" },
+      { label: "Late (L8–11) g=0", ind: 79.2, alg: 73, mixPpl: 16.07, tag: "s3" },
+      { label: "Mid (L5–7) g=1", ind: 1.1, alg: 33, mixPpl: 84.40, tag: "s2" },
+      { label: "Early (L0–4) g=0", ind: 0.0, alg: 60, mixPpl: 4720.59, tag: "s1" },
     ],
   };
 
@@ -659,14 +669,14 @@
     const accent = arm === "sta" ? C.sta : C.diag;
 
     const W = 760, H = 268;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Causal stage-surgery interventions on 124M models" });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Causal gate interventions on 124M models" });
 
     // Column headers
     const col1 = 198, col2 = 382, col3 = 566, barW = 135;
     svg.appendChild(el("text", { x: 14, y: 20, fill: C.muted, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "INTERVENTION"));
     svg.appendChild(el("text", { x: col1, y: 20, fill: C.copy, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "INDUCTION COPY (%)"));
-    svg.appendChild(el("text", { x: col2, y: 20, fill: accent, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "MATH ALGEBRA (%)"));
-    svg.appendChild(el("text", { x: col3, y: 20, fill: C.ink, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "PROSE PPL (LOG SCALE)"));
+    svg.appendChild(el("text", { x: col2, y: 20, fill: accent, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "MATH ALGEBRA (15)"));
+    svg.appendChild(el("text", { x: col3, y: 20, fill: C.ink, "font-size": 10, "font-weight": 700, "font-family": "Inter, sans-serif" }, "VAL MIX PPL (LOG)"));
 
     const rowH = 38, startY = 34;
     rows.forEach((r, i) => {
@@ -685,7 +695,7 @@
         svg.appendChild(el("rect", { x: col1, y: y + 5, width: (r.ind / 100) * barW, height: 15, rx: 3.5, fill: C.copy, opacity: 0.88 }));
       }
       svg.appendChild(el("text", {
-        x: col1 + barW + 6, y: y + 16, fill: r.ind === 0 ? "#a63434" : C.ink,
+        x: col1 + barW + 6, y: y + 16, fill: r.ind <= 1.5 ? "#a63434" : C.ink,
         "font-size": 9.8, "font-weight": 700, "font-family": "JetBrains Mono, monospace",
       }, `${r.ind.toFixed(1)}%`));
 
@@ -700,17 +710,17 @@
         "font-size": 9.8, "font-weight": 700, "font-family": "JetBrains Mono, monospace",
       }, r.tag === "surg" ? `${r.alg}% ↑` : `${r.alg}%`));
 
-      // Col 3: Prose PPL log10 bar (10 .. 10000)
-      const logNorm = Math.min(1, Math.max(0.05, (Math.log10(r.prosePpl) - 1.0) / 3.0));
+      // Col 3: Mix PPL log10 bar (5 .. 10000)
+      const logNorm = Math.min(1, Math.max(0.05, (Math.log10(r.mixPpl) - 0.7) / 3.3));
       svg.appendChild(el("rect", { x: col3, y: y + 5, width: barW, height: 15, rx: 3.5, fill: "#eef1f6" }));
       svg.appendChild(el("rect", {
         x: col3, y: y + 5, width: logNorm * barW, height: 15, rx: 3.5,
-        fill: r.prosePpl > 100 ? "#b91c1c" : r.prosePpl > 30 ? C.gold : C.std, opacity: 0.86,
+        fill: r.mixPpl > 50 ? "#b91c1c" : r.mixPpl > 10 ? C.gold : C.std, opacity: 0.86,
       }));
       svg.appendChild(el("text", {
-        x: col3 + barW + 6, y: y + 16, fill: r.prosePpl > 100 ? "#b91c1c" : C.ink,
+        x: col3 + barW + 6, y: y + 16, fill: r.mixPpl > 50 ? "#b91c1c" : C.ink,
         "font-size": 9.6, "font-weight": 700, "font-family": "JetBrains Mono, monospace",
-      }, r.prosePpl >= 100 ? r.prosePpl.toFixed(0) : r.prosePpl.toFixed(1)));
+      }, r.mixPpl >= 100 ? r.mixPpl.toFixed(0) : r.mixPpl.toFixed(2)));
     });
 
     host.appendChild(svg);

@@ -29,79 +29,101 @@ from ..m4_fused import m4_mul
 from ..probes import grade_energy, spacetime_metrics
 from .deep_probe_50m import eval_induction_copy_acc
 from .eval_gpt import load_gpt_checkpoint, probe_head_circuit_atlas
+from .fineweb_gpt import load_bin_shard
 from .probe_124m import ARMS, eval_probes_124m
 from .probe_codemath_50m import DOMAIN_SNIPPETS
 
-# Longer multi-paragraph held-out style snippets for sensitive Code / Math / Prose PPL causal surgery.
-EVAL_TEXTS: dict[str, list[str]] = {
-    "code": [
-        DOMAIN_SNIPPETS["code"]
-        + "\ndef quicksort(xs):\n    if len(xs) <= 1:\n        return xs\n"
-        + "    pivot = xs[len(xs) // 2]\n    left = [x for x in xs if x < pivot]\n"
-        + "    mid = [x for x in xs if x == pivot]\n    right = [x for x in xs if x > pivot]\n"
-        + "    return quicksort(left) + mid + quicksort(right)\n",
-        "class LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n"
-        + "        self.data = {}\n        self.order = []\n\n"
-        + "    def get(self, key: str):\n        if key not in self.data:\n            return -1\n"
-        + "        self.order.remove(key)\n        self.order.append(key)\n        return self.data[key]\n\n"
-        + "    def put(self, key: str, value: int) -> None:\n        if key in self.data:\n"
-        + "            self.order.remove(key)\n        elif len(self.order) >= self.cap:\n"
-        + "            oldest = self.order.pop(0)\n            del self.data[oldest]\n"
-        + "        self.data[key] = value\n        self.order.append(key)\n",
-    ],
-    "math": [
-        DOMAIN_SNIPPETS["math"]
-        + " More generally, a ring R is commutative if xy = yx for all x, y in R. "
-        + "The algebra of 4x4 real matrices M_4(R) is associative because (AB)C = A(BC), "
-        + "yet non-commutative because there exist matrices A and B with AB != BA.",
-        "Theorem: Every integer n >= 2 can be factored uniquely into a product of prime numbers up to order. "
-        + "Proof: Existence follows by strong induction on n. If n is prime, we are done. "
-        + "Otherwise n = a * b with 1 < a, b < n, and by the induction hypothesis both a and b are products of primes. "
-        + "Uniqueness follows from Euclid's lemma: if a prime p divides a * b, then p divides a or p divides b.",
-    ],
-    "prose": [
-        DOMAIN_SNIPPETS["prose"]
-        + " A consequence of these postulates is time dilation: a clock moving relative to an observer "
-        + "ticks more slowly than a clock at rest in the observer's frame, and lengths contract along the direction of motion.",
-        "Deep below the ocean surface, hydrothermal vents release mineral-rich water heated by volcanic activity "
-        + "beneath the Earth's crust. Entire ecosystems thrive around these vents without sunlight, relying instead on "
-        + "chemosynthetic bacteria that convert hydrogen sulfide into organic nutrients.",
-    ],
-}
+VAL_SHARD_DIR = Path("data/codemath_val_check")
+VAL_EVAL_SEQS = 32   # 32 * 1024 = 32,768 tokens per domain (98,304 tokens total)
+VAL_CAL_SEQS = 16    # Disjoint slice [32..47] for out-of-sample static gate calibration
+VAL_CTX = 1024
+VAL_BATCH = 4
+DOMAIN_MIX_WEIGHTS = {"prose": 0.30, "code": 0.35, "math": 0.35}
+
+
+def _load_val_slices(
+    val_dir: Path = VAL_SHARD_DIR,
+    eval_seqs: int = VAL_EVAL_SEQS,
+    cal_seqs: int = VAL_CAL_SEQS,
+    ctx: int = VAL_CTX,
+) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]:
+    """Load deterministic disjoint (eval, calibration) token blocks from locked val shards."""
+    eval_blocks: dict[str, torch.Tensor] = {}
+    cal_blocks: dict[str, torch.Tensor] = {}
+    for dom in ("code", "math", "prose"):
+        shard = load_bin_shard(val_dir / f"val_{dom}.bin")
+        need = (eval_seqs + cal_seqs) * ctx + 1
+        if len(shard) < need:
+            raise ValueError(f"val_{dom}.bin has {len(shard)} tokens, need at least {need}")
+        arr = np.asarray(shard[:need], dtype=np.int64)
+        eval_blocks[dom] = torch.from_numpy(arr[: eval_seqs * ctx + 1])
+        cal_blocks[dom] = torch.from_numpy(arr[eval_seqs * ctx : (eval_seqs + cal_seqs) * ctx + 1])
+    return eval_blocks, cal_blocks
 
 
 @torch.no_grad()
-def eval_domain_ppls(model: CliffordGPT, enc, device: torch.device) -> dict[str, float]:
-    out = {}
-    for dom, texts in EVAL_TEXTS.items():
-        losses = []
-        for txt in texts:
-            ids = enc.encode(txt)
-            x = torch.tensor([ids[:-1]], dtype=torch.long, device=device)
-            y = torch.tensor([ids[1:]], dtype=torch.long, device=device)
-            _, loss = model(x, y)
-            losses.append(float(loss.item()))
-        mean_loss = float(np.mean(losses))
+def eval_domain_ppls(
+    model: CliffordGPT,
+    eval_blocks: dict[str, torch.Tensor],
+    device: torch.device,
+    ctx: int = VAL_CTX,
+    batch_size: int = VAL_BATCH,
+) -> dict[str, float]:
+    """Evaluate Code/Math/Prose cross-entropy loss & PPL on locked validation shards."""
+    autocast_dtype = torch.bfloat16 if device.type in ("cuda", "mps") else None
+    out: dict[str, float] = {}
+    losses_by_dom: dict[str, float] = {}
+    for dom, tok_1d in eval_blocks.items():
+        n_seqs = (len(tok_1d) - 1) // ctx
+        x_all = tok_1d[:-1].view(n_seqs, ctx)
+        y_all = tok_1d[1:].view(n_seqs, ctx)
+        dom_losses: list[float] = []
+        for i in range(0, n_seqs, batch_size):
+            xb = x_all[i : i + batch_size].to(device)
+            yb = y_all[i : i + batch_size].to(device)
+            if autocast_dtype is not None:
+                with torch.autocast(device_type=device.type, dtype=autocast_dtype):
+                    _, loss = model(xb, yb)
+            else:
+                _, loss = model(xb, yb)
+            dom_losses.append(float(loss.item()) * xb.shape[0])
+        mean_loss = sum(dom_losses) / max(n_seqs, 1)
+        losses_by_dom[dom] = mean_loss
+        out[f"{dom}_loss"] = round(mean_loss, 4)
         out[dom] = round(math.exp(min(mean_loss, 20.0)), 3)
-    out["mean_loss"] = round(float(np.mean([math.log(v) for v in out.values()])), 4)
+    mix_loss = sum(DOMAIN_MIX_WEIGHTS[d] * losses_by_dom[d] for d in ("prose", "code", "math"))
+    out["mix_loss"] = round(mix_loss, 4)
+    out["mix_ppl"] = round(math.exp(min(mix_loss, 20.0)), 3)
     return out
 
 
 @torch.no_grad()
-def collect_mean_head_gates(model: CliffordGPT, enc, device: torch.device) -> list[torch.Tensor]:
-    """Compute per-layer mean multivector gate vector (M,) across all domain evaluation texts."""
-    accum = [torch.zeros(blk.attn.num_mvs, device=device) for blk in model.blocks]
-    counts = 0
-    for texts in EVAL_TEXTS.values():
-        for txt in texts:
-            ids = enc.encode(txt)
-            x = torch.tensor([ids], dtype=torch.long, device=device)
-            _, _, inters = model(x, return_intermediates=True)
+def collect_mean_head_gates(
+    model: CliffordGPT,
+    cal_blocks: dict[str, torch.Tensor],
+    device: torch.device,
+    ctx: int = VAL_CTX,
+    batch_size: int = VAL_BATCH,
+) -> list[torch.Tensor]:
+    """Compute per-layer mean multivector gate vector (M,) on a disjoint calibration slice."""
+    autocast_dtype = torch.bfloat16 if device.type in ("cuda", "mps") else None
+    accum = [torch.zeros(blk.attn.num_mvs, dtype=torch.float64) for blk in model.blocks]
+    total_tokens = 0
+    for tok_1d in cal_blocks.values():
+        n_seqs = (len(tok_1d) - 1) // ctx
+        x_all = tok_1d[:-1].view(n_seqs, ctx)
+        for i in range(0, n_seqs, batch_size):
+            xb = x_all[i : i + batch_size].to(device)
+            if autocast_dtype is not None:
+                with torch.autocast(device_type=device.type, dtype=autocast_dtype):
+                    _, _, inters = model(xb, return_intermediates=True)
+            else:
+                _, _, inters = model(xb, return_intermediates=True)
             for li, inter in enumerate(inters):
-                g = inter["attn"]["gate"]  # (1, T, M)
-                accum[li] += g[0].float().mean(dim=0)
-            counts += 1
-    return [a / max(counts, 1) for a in accum]
+                g = inter["attn"]["gate"]  # (B, T, M)
+                accum[li] += g.float().sum(dim=(0, 1)).cpu().double()
+            total_tokens += xb.shape[0] * xb.shape[1]
+    return [(a / max(total_tokens, 1)).to(device=device, dtype=torch.float32) for a in accum]
 
 
 def run_124m_causal_surgery(
@@ -109,11 +131,13 @@ def run_124m_causal_surgery(
     enc,
     device: torch.device,
     top_ind_heads: list[dict],
+    eval_blocks: dict[str, torch.Tensor],
+    cal_blocks: dict[str, torch.Tensor],
 ) -> dict[str, dict]:
     """Run 8 exact causal gate interventions on a token-gated 124M model."""
     is_sta = model.cfg.attn_mode == "geo-tok-gate"
     mvs_per_head = (model.cfg.d_model // model.cfg.n_heads) // 16
-    mean_gates = collect_mean_head_gates(model, enc, device)
+    mean_gates = collect_mean_head_gates(model, cal_blocks, device)
 
     # Save original _compose bound methods on each attention block.
     orig_composes = [blk.attn._compose for blk in model.blocks]
@@ -152,8 +176,8 @@ def run_124m_causal_surgery(
         return _compose_override
 
     def _measure() -> dict:
-        ppls = eval_domain_ppls(model, enc, device)
-        ind = eval_induction_copy_acc(model, device, n_seqs=24, half_len=24)
+        ppls = eval_domain_ppls(model, eval_blocks, device)
+        ind = eval_induction_copy_acc(model, device)
         probes = eval_probes_124m(model, enc, device)
         tot_c = sum(v["correct"] for v in probes.values())
         tot_n = sum(v["total"] for v in probes.values())
@@ -256,6 +280,12 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device(pick_device())
     enc = tiktoken.get_encoding("gpt2")
+    eval_blocks, cal_blocks = _load_val_slices()
+    print(
+        f"Loaded locked val shards: {VAL_EVAL_SEQS * VAL_CTX:,} eval tok/domain "
+        f"(disjoint {VAL_CAL_SEQS * VAL_CTX:,} cal tok/domain for freeze_token_gates)",
+        flush=True,
+    )
 
     payload: dict[str, dict] = {}
     for arm in ARMS:
@@ -263,7 +293,7 @@ def main() -> None:
         print(f"\n=== Deep 124M Probe: {arm} on {device} ===", flush=True)
         model, _ = load_gpt_checkpoint(ckpt_path, device)
         atlas = probe_head_circuit_atlas(model, device, n_seqs=20, half_len=32)
-        base_ppls = eval_domain_ppls(model, enc, device)
+        base_ppls = eval_domain_ppls(model, eval_blocks, device)
         traces = probe_12l_full_grade_and_token_traces(model, enc, device)
 
         arm_data: dict = {
@@ -281,7 +311,9 @@ def main() -> None:
                     flat_heads.append({"layer": li, "head": hi, "induction": ind_val, "gate": g_val})
             flat_heads.sort(key=lambda r: r["induction"], reverse=True)
             arm_data["top8_ind_heads"] = flat_heads[:8]
-            arm_data["causal_surgery"] = run_124m_causal_surgery(model, enc, device, flat_heads[:8])
+            arm_data["causal_surgery"] = run_124m_causal_surgery(
+                model, enc, device, flat_heads[:8], eval_blocks, cal_blocks
+            )
         payload[arm] = arm_data
 
         del model
@@ -290,17 +322,24 @@ def main() -> None:
 
     (out_dir / "deep_probes_124m.json").write_text(json.dumps(payload, indent=2) + "\n")
 
-    md = ["# Phase 6: 124M Deep Causal Stage-Surgery & 12-Layer Spacetime Geometry", ""]
+    md = [
+        "# Phase 6: 124M Deep Causal Stage-Surgery & 12-Layer Spacetime Geometry",
+        "",
+        f"- Validation slice: `{VAL_EVAL_SEQS * VAL_CTX:,}` tokens per domain (`{3 * VAL_EVAL_SEQS * VAL_CTX:,}` total) from locked `val_{{code,math,prose}}.bin` shards",
+        f"- Out-of-sample static gate calibration (`freeze_token_gates`): disjoint `{VAL_CAL_SEQS * VAL_CTX:,}` tokens per domain",
+        "- Induction copy protocol: unified `n_seqs=48, half_len=40` (matching `probe_124m.py`)",
+        "",
+    ]
     for arm in ("sta-tok-swiglu", "diag-tok-swiglu"):
         cs = payload[arm]["causal_surgery"]
         md += [
             f"## Causal Gate Surgery — `{arm}` (124M × 2.5B)",
-            "| Intervention | Code PPL | Math PPL | Prose PPL | Induction Copy | 60-Probe Acc | Math Alg | Non-Comm Order |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| Intervention | Mix PPL | Code PPL | Math PPL | Prose PPL | Induction Copy | 60-Probe Acc | Math Alg | Non-Comm Order |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
         for name, r in cs.items():
             md.append(
-                f"| `{name}` | {r['ppls']['code']:.2f} | {r['ppls']['math']:.2f} | {r['ppls']['prose']:.2f} | "
+                f"| `{name}` | {r['ppls']['mix_ppl']:.2f} | {r['ppls']['code']:.2f} | {r['ppls']['math']:.2f} | {r['ppls']['prose']:.2f} | "
                 f"**{r['ind_copy_acc']:.1%}** | **{r['probes_overall_acc']:.1%}** | "
                 f"{r['math_acc']:.0%} ({r['math_margin']:+.2f}) | {r['noncomm_acc']:.0%} ({r['noncomm_margin']:+.2f}) |"
             )
